@@ -3,6 +3,9 @@ const cors = require('cors');
 const morgan = require('morgan');
 
 const authRoutes = require('./auth/auth.routes');
+const protectedRoutes = require('./routes/protected.routes');
+const projectRoutes = require('./routes/project.routes');
+const projectMemberRoutes = require('./routes/projectMember.routes');
 
 const app = express();
 
@@ -11,6 +14,10 @@ app.use(express.json());
 app.use(morgan('dev'));
 
 app.use('/api/auth', authRoutes);
+app.use('/api/protected', protectedRoutes);
+app.use('/api/projects', projectRoutes);
+app.use('/api/projects', projectMemberRoutes);
+
 
 app.get('/health', (req, res) => {
   res.json({ status: 'OK' });

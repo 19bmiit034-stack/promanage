@@ -4,10 +4,7 @@ require('dotenv').config({
 });
 
 const app = require('./app');
-const sequelize = require('./config/database');
-
-require('./models/User');
-require('./models/Role');
+const { sequelize } = require('./models');
 
 const PORT = 5000;
 
@@ -17,5 +14,5 @@ sequelize.sync({ alter: true }).then(() => {
     console.log(`Server running on port ${PORT}`);
   });
 }).catch(err => {
-  console.error('DB connection failed:', err.message);
+  console.error('DB connection failed:', err);
 });
