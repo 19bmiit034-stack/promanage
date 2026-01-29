@@ -1,35 +1,64 @@
-module.exports = (sequelize, DataTypes) => {
-  const Task = sequelize.define('Task', {
-    id: {
-      type: DataTypes.INTEGER,
-      autoIncrement: true,
-      primaryKey: true
-    },
-    title: {
-      type: DataTypes.STRING,
-      allowNull: false
-    },
-    description: {
-      type: DataTypes.TEXT
-    },
-    status: {
-      type: DataTypes.ENUM('TODO', 'IN_PROGRESS', 'DONE'),
-      defaultValue: 'TODO'
-    },
-    priority: {
-      type: DataTypes.ENUM('LOW', 'MEDIUM', 'HIGH'),
-      defaultValue: 'MEDIUM'
-    },
-    createdBy: {
-      type: DataTypes.INTEGER,
-      allowNull: false
-    }
-  });
+const { DataTypes } = require('sequelize')
+const sequelize = require('../config/database')
 
-  Task.associate = models => {
-    Task.belongsTo(models.Project, { foreignKey: 'projectId' });
-    Task.belongsTo(models.User, { as: 'assignee', foreignKey: 'assigneeId' });
-  };
+const Task = sequelize.define('Task', {
+  id: {
+    type: DataTypes.INTEGER,
+    primaryKey: true,
+    autoIncrement: true
+  },
 
-  return Task;
-};
+  title: {
+    type: DataTypes.STRING,
+    allowNull: false
+  },
+
+  description: {
+    type: DataTypes.TEXT
+  },
+
+  status: {
+    type: DataTypes.ENUM(
+      'BACKLOG',
+      'TODO',
+      'IN_PROGRESS',
+      'CODE_REVIEW',
+      'QA',
+      'DONE'
+    ),
+    defaultValue: 'BACKLOG'
+  },
+
+  priority: {
+    type: DataTypes.ENUM('LOW', 'MEDIUM', 'HIGH'),
+    defaultValue: 'MEDIUM'
+  },
+
+  createdBy: {
+    type: DataTypes.INTEGER,
+    allowNull: false
+  },
+
+  projectId: {
+    type: DataTypes.INTEGER,
+    allowNull: false
+  },
+
+  sprintId: {
+    type: DataTypes.INTEGER,
+    allowNull: true
+  },
+
+  assigneeId: {
+    type: DataTypes.INTEGER,
+    allowNull: true
+  }
+
+}, {
+  tableName: 'Tasks',
+  timestamps: true,
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+})
+
+module.exports = Task

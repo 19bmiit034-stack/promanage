@@ -1,29 +1,30 @@
-module.exports = (sequelize, DataTypes) => {
-  const Project = sequelize.define('Project', {
-    id: {
-      type: DataTypes.INTEGER,
-      primaryKey: true,
-      autoIncrement: true
-    },
-    name: {
-      type: DataTypes.STRING,
-      allowNull: false
-    },
-    description: {
-      type: DataTypes.TEXT
-    },
-    createdBy: {
-      type: DataTypes.INTEGER,
-      allowNull: false
-    }
-  });
+const { DataTypes } = require('sequelize');
+const sequelize = require('../config/database');
 
-  Project.associate = models => {
-    Project.belongsToMany(models.User, {
-      through: models.ProjectMember,
-      foreignKey: 'projectId'
-    });
-  };
+const Project = sequelize.define('Project', {
+  id: {
+    type: DataTypes.INTEGER,
+    primaryKey: true,
+    autoIncrement: true
+  },
 
-  return Project;
-};
+  name: {
+    type: DataTypes.STRING,
+    allowNull: false
+  },
+
+  description: {
+    type: DataTypes.TEXT,
+    allowNull: true
+  },
+
+  createdBy: {
+    type: DataTypes.INTEGER,
+    allowNull: false
+  }
+}, {
+  tableName: 'Projects',
+  timestamps: true
+});
+
+module.exports = Project;

@@ -13,12 +13,15 @@ exports.authenticate = (req, res, next) => {
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
     req.user = decoded; // { id, role }
     next();
-  } catch (err) {
+  } catch {
     return res.status(401).json({ message: 'Invalid or expired token' });
   }
 };
 
-exports.authorize = (roles = []) => {
+/**
+ * Usage: authorize('ADMIN', 'PROJECT_MANAGER')
+ */
+exports.authorize = (...roles) => {
   return (req, res, next) => {
     if (!roles.includes(req.user.role)) {
       return res.status(403).json({ message: 'Forbidden' });

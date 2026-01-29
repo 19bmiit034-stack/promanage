@@ -1,40 +1,45 @@
-'use strict';
+const sequelize = require('../config/database');
 
-const fs = require('fs');
-const path = require('path');
-const Sequelize = require('sequelize');
-const basename = path.basename(__filename);
+// src/models/index.js (Cleaned)
+const User = require('./user.model');
+const Project = require('./project.model');
+const ProjectMember = require('./projectMember.model');
+const Task = require('./task.model');
+const ActivityLog = require('./activityLog.model');
+const Notification = require('./notification.model');
+const Sprint = require('./sprint.model');
+const TaskComment = require('./taskComment.model');
+const TaskAttachment = require('./taskAttachment.model');
 
-const db = {};
+// Projects & Members
+User.belongsToMany(Project, { through: ProjectMember, foreignKey: 'userId' });
+Project.belongsToMany(User, { through: ProjectMember, foreignKey: 'projectId' });
 
-const sequelize = new Sequelize(
-  process.env.DB_NAME,
-  process.env.DB_USER,
-  process.env.DB_PASSWORD,
-  {
-    host: process.env.DB_HOST,
-    dialect: process.env.DB_DIALECT,
-    logging: false
-  }
-);
+Project.hasMany(ProjectMember, { foreignKey: 'projectId' });
+ProjectMember.belongsTo(Project, { foreignKey: 'projectId' });
 
-fs.readdirSync(__dirname)
-  .filter(file => file !== basename && file.endsWith('.js'))
-  .forEach(file => {
-    const model = require(path.join(__dirname, file))(
-      sequelize,
-      Sequelize.DataTypes
-    );
-    db[model.name] = model;
-  });
+// Project -> Sprints -> Tasks
+Project.hasMany(Sprint, { foreignKey: 'projectId' });
+Sprint.belongsTo(Project, { foreignKey: 'projectId' });
 
-Object.keys(db).forEach(modelName => {
-  if (db[modelName].associate) {
-    db[modelName].associate(db);
-  }
-});
+Sprint.hasMany(Task, { foreignKey: 'sprintId' });
+Task.belongsTo(Sprint, { foreignKey: 'sprintId' });
 
-db.sequelize = sequelize;
-db.Sequelize = Sequelize;
+Project.hasMany(Task, { foreignKey: 'projectId' });
+Task.belongsTo(Project, { foreignKey: 'projectId' });
 
-module.exports = db;
+// Task Details
+Task.hasMany(TaskComment, { foreignKey: 'taskId' });
+TaskComment.belongsTo(Task, { foreignKey: 'taskId' });
+
+Task.hasMany(TaskAttachment, { foreignKey: 'taskId' });
+TaskAttachment.belongsTo(Task, { foreignKey: 'taskId' });
+
+// Logs & Notifications
+User.hasMany(Notification, { foreignKey: 'userId' });
+Project.hasMany(Notification, { foreignKey: 'projectId' });
+
+Project.hasMany(ActivityLog, { foreignKey: 'projectId' });
+User.hasMany(ActivityLog, { foreignKey: 'userId' });
+
+module.exports = {sequelize, User, Project, ProjectMember, Task, ActivityLog, Notification, Sprint, TaskAttachment, TaskComment };

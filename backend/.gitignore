@@ -1,0 +1,12 @@
+# Dependency directories
+node_modules/
+
+# Environment variables (Passwords/Secrets)
+.env
+
+# File Uploads (Don't upload user images to GitHub)
+uploads/
+
+# OS generated files
+.DS_Store
+Thumbs.db
