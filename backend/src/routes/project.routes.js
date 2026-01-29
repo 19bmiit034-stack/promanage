@@ -10,6 +10,7 @@ const taskController = require('../controllers/task.controller');
 const commentController = require('../controllers/taskComment.controller');
 const activityController = require('../controllers/activity.controller');
 const attachmentController = require('../controllers/taskAttachment.controller'); 
+const repositoryController = require('../controllers/repository.controller');
 
 // Import Middlewares
 const { authenticate, authorize } = require('../middlewares/auth.middleware');
@@ -60,4 +61,26 @@ router.post('/tasks/:taskId/attachments', authenticate, resolveProjectFromTask, 
 router.get('/tasks/:taskId/attachments', authenticate, resolveProjectFromTask, isProjectMember, attachmentController.getTaskAttachments);
 router.delete('/attachments/:attachmentId', authenticate, attachmentController.deleteAttachment);
 
+/* ==========================================================================
+   6. REPOSITORY ROUTES (DevOps Integration)
+   ========================================================================== */
+router.post(
+  '/:projectId/repos', 
+  authenticate, 
+  resolveProjectFromParam, 
+  repositoryController.addRepository
+);
+
+router.get(
+  '/:projectId/repos', 
+  authenticate, 
+  resolveProjectFromParam, 
+  repositoryController.getRepositories
+);
+
+router.delete(
+  '/repos/:repoId',
+  authenticate,
+  repositoryController.removeRepository
+);
 module.exports = router;

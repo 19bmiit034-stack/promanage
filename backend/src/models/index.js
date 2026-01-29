@@ -1,6 +1,5 @@
 const sequelize = require('../config/database');
 
-// src/models/index.js (Cleaned)
 const User = require('./user.model');
 const Project = require('./project.model');
 const ProjectMember = require('./projectMember.model');
@@ -10,6 +9,7 @@ const Notification = require('./notification.model');
 const Sprint = require('./sprint.model');
 const TaskComment = require('./taskComment.model');
 const TaskAttachment = require('./taskAttachment.model');
+const Repository = require('./repository.model');
 
 // Projects & Members
 User.belongsToMany(Project, { through: ProjectMember, foreignKey: 'userId' });
@@ -42,4 +42,8 @@ Project.hasMany(Notification, { foreignKey: 'projectId' });
 Project.hasMany(ActivityLog, { foreignKey: 'projectId' });
 User.hasMany(ActivityLog, { foreignKey: 'userId' });
 
-module.exports = {sequelize, User, Project, ProjectMember, Task, ActivityLog, Notification, Sprint, TaskAttachment, TaskComment };
+// Project -> Repositories
+Project.hasMany(Repository, { foreignKey: 'projectId' });
+Repository.belongsTo(Project, { foreignKey: 'projectId' });
+
+module.exports = {sequelize, User, Project, ProjectMember, Task, ActivityLog, Notification, Sprint, TaskAttachment, TaskComment, Repository };
