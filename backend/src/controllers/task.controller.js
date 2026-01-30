@@ -7,12 +7,15 @@ const sendNotification = require('../utils/notificationService');
  * CREATE TASK
  * Allowed: PROJECT_MANAGER, DEVELOPER
  */
+
 exports.createTask = async (req, res) => {
   try {
     const { projectId } = req.params;
-    const { title, description, priority, assigneeId } = req.body;
 
-    // Check creator is project member
+    // 🟢 FIX 1: Add assigneeId here so it exists
+    const { title, description, priority, sprintId, assigneeId } = req.body;
+
+    // 1. Check if user is a member
     const member = await ProjectMember.findOne({
       where: { projectId, userId: req.user.id }
     });
@@ -21,63 +24,55 @@ exports.createTask = async (req, res) => {
       return res.status(403).json({ message: 'Not a project member' });
     }
 
-    if (!['PROJECT_MANAGER', 'DEVELOPER'].includes(member.role)) {
-      return res.status(403).json({ message: 'Not allowed to create task' });
-    }
-
-    // Validate assignee belongs to project
-    if (assigneeId) {
-      const assignee = await ProjectMember.findOne({
-        where: { projectId, userId: assigneeId }
-      });
-
-      if (!assignee) {
-        return res.status(400).json({ message: 'Assignee not in project' });
-      }
-    }
-
+    // 2. Create the task
     const task = await Task.create({
+      projectId,
+      sprintId: sprintId || null,
       title,
       description,
-      priority,
-      projectId,
-      assigneeId,
-      createdBy: req.user.id
+      priority: priority || 'MEDIUM',
+      status: 'TODO', 
+      createdBy: req.user.id,
+      assigneeId: assigneeId || null 
     });
 
-    // Activity log
+    // 3. Log Activity
     await ActivityLog.create({
       projectId,
       userId: req.user.id,
       action: 'TASK_CREATED',
-      message: `Created task "${task.title}"`
+      message: `Created task "${title}"`
     });
 
-    // Notify assignee
+    // Notify assignee (Only if assigneeId was actually sent)
     if (assigneeId) {
       const user = await User.findByPk(assigneeId);
       const project = await Project.findByPk(projectId);
 
-      await sendNotification({
-        userId: assigneeId,
-        projectId,
-        title: 'New Task Assigned',
-        message: `You were assigned task "${task.title}"`
-      });
+      // Check if user exists before sending email to prevent crash
+      if (user) {
+        await sendNotification({
+          userId: assigneeId,
+          projectId,
+          title: 'New Task Assigned',
+          message: `You were assigned task "${task.title}"`
+        });
 
-      await sendEmail({
-        to: user.email,
-        subject: 'New Task Assigned',
-        html: taskAssignedEmail({
-          userName: user.name,
-          taskTitle: task.title,
-          projectName: project.name
-        })
-      });
+        await sendEmail({
+          to: user.email,
+          subject: 'New Task Assigned',
+          html: taskAssignedEmail({
+            userName: user.name,
+            taskTitle: task.title,
+            projectName: project ? project.name : 'Project'
+          })
+        });
+      }
     }
 
     res.status(201).json(task);
   } catch (err) {
+    console.error(err); // Good for debugging
     res.status(500).json({ error: err.message });
   }
 };
@@ -124,18 +119,20 @@ exports.getProjectTasks = async (req, res) => {
 
 /**
  * UPDATE TASK STATUS
- * Jira-style transition rules enforced
+ * Azure DevOps Style: Flexible transitions for all members.
  */
+
 exports.updateTaskStatus = async (req, res) => {
   try {
     const { taskId } = req.params;
-    const { status } = req.body;
+    const { status, sprintId } = req.body;
 
     const task = await Task.findByPk(taskId);
     if (!task) {
       return res.status(404).json({ message: 'Task not found' });
     }
 
+    // 1. Check if user is a member of the project
     const member = await ProjectMember.findOne({
       where: {
         projectId: task.projectId,
@@ -147,48 +144,67 @@ exports.updateTaskStatus = async (req, res) => {
       return res.status(403).json({ message: 'Not a project member' });
     }
 
-    // Jira-like role-based transitions
-    const allowedTransitions = {
-      PROJECT_MANAGER: ['BACKLOG', 'TODO', 'IN_PROGRESS', 'DONE'],
-      DEVELOPER: ['IN_PROGRESS', 'CODE_REVIEW', 'QA'],
-      QA: ['DONE']
-    };
-
-    if (!allowedTransitions[member.role]?.includes(status)) {
-      return res.status(403).json({ message: 'Invalid status transition' });
+    // 2. Permission Check: Viewers cannot update tasks
+    if (member.role === 'VIEWER') {
+      return res.status(403).json({ message: 'Viewers cannot update task status' });
     }
 
-    task.status = status;
+    // 3. Update Status (if provided)
+    if (status) {
+      task.status = status;
+    }
+
+    // We check for undefined because 'null' is a valid value (moving to Backlog)
+    if (sprintId !== undefined) {
+      task.sprintId = sprintId;
+    }
+
     await task.save();
 
-    // Activity log
-    await ActivityLog.create({
-      projectId: task.projectId,
-      userId: req.user.id,
-      action: 'TASK_STATUS_CHANGED',
-      message: `Moved task "${task.title}" to ${status}`
-    });
+    // 5. Log the Activity
+    // We customize the message depending on what changed
+    let logMessage = '';
+    if (status && sprintId !== undefined) {
+      logMessage = `Moved task "${task.title}" to ${status} and changed Sprint`;
+    } else if (status) {
+      logMessage = `Moved task "${task.title}" to ${status}`;
+    } else if (sprintId !== undefined) {
+      logMessage = `Moved task "${task.title}" to a different Sprint`;
+    }
 
-    // Notify assignee
-    if (task.assigneeId) {
+    if (logMessage) {
+      await ActivityLog.create({
+        projectId: task.projectId,
+        userId: req.user.id,
+        action: 'TASK_UPDATED',
+        message: logMessage
+      });
+    }
+
+    // 6. Notify the Assignee (if it's not the person making the change)
+    if (task.assigneeId && task.assigneeId !== req.user.id) {
+      const { User, Notification } = require('../models'); // Ensure models are imported
       const user = await User.findByPk(task.assigneeId);
 
-      await sendNotification({
-        userId: task.assigneeId,
-        projectId: task.projectId,
-        title: 'Task Status Updated',
-        message: `Task "${task.title}" moved to ${status}`
-      });
+      // Prevent crash if user not found
+      if (user) {
+        await sendNotification({
+          userId: task.assigneeId,
+          projectId: task.projectId,
+          title: 'Task Status Updated',
+          message: `Task "${task.title}" moved to ${status}`
+        });
 
-      await sendEmail({
-        to: user.email,
-        subject: 'Task Status Updated',
-        html: taskStatusEmail({
-          userName: user.name,
-          taskTitle: task.title,
-          status
-        })
-      });
+        await sendEmail({
+          to: user.email,
+          subject: 'Task Status Updated',
+          html: taskStatusEmail({
+            userName: user.name,
+            taskTitle: task.title,
+            status
+          })
+        });
+      }
     }
 
     res.json(task);

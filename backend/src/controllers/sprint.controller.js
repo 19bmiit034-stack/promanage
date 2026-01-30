@@ -7,7 +7,7 @@ const { Sprint, ProjectMember, Task, ActivityLog } = require('../models');
 exports.createSprint = async (req, res) => {
   try {
     const { projectId } = req.params;
-    const { name, startDate, endDate } = req.body;
+    const { name, startDate, endDate, goal } = req.body;
 
     const member = await ProjectMember.findOne({
       where: { projectId, userId: req.user.id }
@@ -22,6 +22,7 @@ exports.createSprint = async (req, res) => {
       name,
       startDate,
       endDate,
+      goal,
       status: 'PLANNED'
     });
 
@@ -116,7 +117,7 @@ exports.startSprint = async (req, res) => {
 
 /**
  * COMPLETE SPRINT
- * Moves all IN_PROGRESS tasks to DONE
+ * Moves unfinished tasks to BACKLOG
  * Allowed: PROJECT_MANAGER
  */
 exports.completeSprint = async (req, res) => {
@@ -136,16 +137,22 @@ exports.completeSprint = async (req, res) => {
       return res.status(403).json({ message: 'Only Project Manager can complete sprint' });
     }
 
+    // 1. Mark Sprint as COMPLETED
     sprint.status = 'COMPLETED';
     await sprint.save();
 
-    // Optional: auto-complete tasks
+    // 2. Move unfinished tasks to BACKLOG
+    // We look for any task in this sprint that is NOT 'DONE'
     await Task.update(
-      { status: 'DONE' },
+      { 
+        sprintId: null, // Remove from sprint
+        status: 'TODO'  // Reset status to TODO (so it's ready to be picked up again)
+      },
       {
         where: {
           sprintId,
-          status: ['TODO', 'IN_PROGRESS']
+          // List all statuses that are considered "Unfinished"
+          status: ['BACKLOG', 'TODO', 'IN_PROGRESS', 'CODE_REVIEW', 'QA'] 
         }
       }
     );
@@ -154,10 +161,10 @@ exports.completeSprint = async (req, res) => {
       projectId: sprint.projectId,
       userId: req.user.id,
       action: 'SPRINT_COMPLETED',
-      message: `Sprint "${sprint.name}" completed`
+      message: `Sprint "${sprint.name}" completed. Unfinished tasks moved to backlog.`
     });
 
-    res.json({ message: 'Sprint completed successfully' });
+    res.json({ message: 'Sprint completed. Unfinished work moved to Backlog.' });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

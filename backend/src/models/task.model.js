@@ -46,7 +46,11 @@ const Task = sequelize.define('Task', {
 
   sprintId: {
     type: DataTypes.INTEGER,
-    allowNull: true
+    allowNull: true, 
+    references: {
+      model: 'Sprints',
+      key: 'id'
+    }
   },
 
   assigneeId: {
