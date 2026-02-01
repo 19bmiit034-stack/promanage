@@ -1,6 +1,6 @@
 const sendEmail = require('../utils/emailService');
 const { taskAssignedEmail, taskStatusEmail } = require('../utils/emailTemplates');
-const { Task, ProjectMember, ActivityLog, User, Project } = require('../models');
+const { Task, ProjectMember, ActivityLog, User, Project, TaskComment, TaskAttachment } = require('../models');
 const sendNotification = require('../utils/notificationService');
 
 /**
@@ -12,7 +12,6 @@ exports.createTask = async (req, res) => {
   try {
     const { projectId } = req.params;
 
-    // 🟢 FIX 1: Add assigneeId here so it exists
     const { title, description, priority, sprintId, assigneeId } = req.body;
 
     // 1. Check if user is a member
@@ -31,9 +30,9 @@ exports.createTask = async (req, res) => {
       title,
       description,
       priority: priority || 'MEDIUM',
-      status: 'TODO', 
+      status: 'TODO',
       createdBy: req.user.id,
-      assigneeId: assigneeId || null 
+      assigneeId: assigneeId || null
     });
 
     // 3. Log Activity
@@ -161,9 +160,12 @@ exports.updateTaskStatus = async (req, res) => {
 
     await task.save();
 
+
+
     // 5. Log the Activity
     // We customize the message depending on what changed
     let logMessage = '';
+
     if (status && sprintId !== undefined) {
       logMessage = `Moved task "${task.title}" to ${status} and changed Sprint`;
     } else if (status) {
@@ -176,6 +178,7 @@ exports.updateTaskStatus = async (req, res) => {
       await ActivityLog.create({
         projectId: task.projectId,
         userId: req.user.id,
+        taskId: task.id, 
         action: 'TASK_UPDATED',
         message: logMessage
       });
@@ -205,6 +208,42 @@ exports.updateTaskStatus = async (req, res) => {
           })
         });
       }
+    }
+
+    res.json(task);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+};
+
+/**
+ * GET SINGLE TASK DETAILS
+ * Includes: Comments, Attachments, Assignee info
+ */
+exports.getTaskDetails = async (req, res) => {
+  try {
+    const { taskId } = req.params;
+
+    const task = await Task.findByPk(taskId, {
+      include: [
+        {
+          model: User,
+          as: 'assignee',
+          attributes: ['id', 'name', 'email']
+        },
+        {
+          model: TaskComment,
+          include: [{ model: User, attributes: ['id', 'name'] }]
+        },
+        {
+          model: TaskAttachment,
+          include: [{ model: User, as: 'uploader', attributes: ['id', 'name'] }]
+        }
+      ]
+    });
+
+    if (!task) {
+      return res.status(404).json({ message: 'Task not found' });
     }
 
     res.json(task);

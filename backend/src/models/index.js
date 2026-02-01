@@ -18,6 +18,9 @@ Project.belongsToMany(User, { through: ProjectMember, foreignKey: 'projectId' })
 Project.hasMany(ProjectMember, { foreignKey: 'projectId' });
 ProjectMember.belongsTo(Project, { foreignKey: 'projectId' });
 
+User.hasMany(ProjectMember, { foreignKey: 'userId' });
+ProjectMember.belongsTo(User, { foreignKey: 'userId' });
+
 // Project -> Sprints -> Tasks
 Project.hasMany(Sprint, { foreignKey: 'projectId' });
 Sprint.belongsTo(Project, { foreignKey: 'projectId' });
@@ -40,10 +43,29 @@ User.hasMany(Notification, { foreignKey: 'userId' });
 Project.hasMany(Notification, { foreignKey: 'projectId' });
 
 Project.hasMany(ActivityLog, { foreignKey: 'projectId' });
+ActivityLog.belongsTo(Project, { foreignKey: 'projectId' });
+
 User.hasMany(ActivityLog, { foreignKey: 'userId' });
+ActivityLog.belongsTo(User, { foreignKey: 'userId' }); 
+
+Task.hasMany(ActivityLog, { foreignKey: 'taskId' });
+ActivityLog.belongsTo(Task, { foreignKey: 'taskId' });
 
 // Project -> Repositories
 Project.hasMany(Repository, { foreignKey: 'projectId' });
 Repository.belongsTo(Project, { foreignKey: 'projectId' });
+
+// User can be the 'Reporter' (createdBy) or 'Assignee' (assigneeId)
+User.hasMany(Task, { foreignKey: 'assigneeId', as: 'assignedTasks' });
+Task.belongsTo(User, { foreignKey: 'assigneeId', as: 'assignee' }); 
+
+User.hasMany(Task, { foreignKey: 'createdBy', as: 'reportedTasks' });
+Task.belongsTo(User, { foreignKey: 'createdBy', as: 'reporter' });
+
+User.hasMany(TaskComment, { foreignKey: 'userId' });
+TaskComment.belongsTo(User, { foreignKey: 'userId' });
+
+User.hasMany(TaskAttachment, { foreignKey: 'uploadedBy' });
+TaskAttachment.belongsTo(User, { foreignKey: 'uploadedBy', as: 'uploader' });
 
 module.exports = {sequelize, User, Project, ProjectMember, Task, ActivityLog, Notification, Sprint, TaskAttachment, TaskComment, Repository };

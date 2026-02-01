@@ -60,6 +60,7 @@ router.delete('/comments/:commentId', authenticate, commentController.deleteComm
 router.post('/tasks/:taskId/attachments', authenticate, resolveProjectFromTask, isProjectMember, upload.single('file'), attachmentController.addAttachment);
 router.get('/tasks/:taskId/attachments', authenticate, resolveProjectFromTask, isProjectMember, attachmentController.getTaskAttachments);
 router.delete('/attachments/:attachmentId', authenticate, attachmentController.deleteAttachment);
+router.get('/tasks/:taskId/history', authenticate, resolveProjectFromTask, isProjectMember, activityController.getTaskHistory);
 
 /* ==========================================================================
    6. REPOSITORY ROUTES (DevOps Integration)
@@ -83,4 +84,7 @@ router.delete(
   authenticate,
   repositoryController.removeRepository
 );
+
+// Inside TASK ROUTES section
+router.get('/tasks/:taskId', authenticate, resolveProjectFromTask, isProjectMember, taskController.getTaskDetails);
 module.exports = router;

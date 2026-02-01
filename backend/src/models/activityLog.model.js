@@ -17,6 +17,11 @@ const ActivityLog = sequelize.define('ActivityLog', {
     type: DataTypes.INTEGER,
     allowNull: false
   },
+  
+  taskId: {
+    type: DataTypes.INTEGER,
+    allowNull: true 
+  },
 
   action: {
     type: DataTypes.STRING, 
