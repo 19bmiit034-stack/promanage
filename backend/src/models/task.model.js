@@ -12,6 +12,15 @@ const Task = sequelize.define('Task', {
     type: DataTypes.STRING,
     allowNull: false
   },
+  type: {
+    type: DataTypes.ENUM('STORY', 'BUG', 'TASK'),
+    defaultValue: 'STORY' 
+  },
+
+  storyPoints: {
+    type: DataTypes.INTEGER,
+    defaultValue: 1 
+  },
 
   description: {
     type: DataTypes.TEXT
@@ -30,7 +39,7 @@ const Task = sequelize.define('Task', {
   },
 
   priority: {
-    type: DataTypes.ENUM('LOW', 'MEDIUM', 'HIGH'),
+    type: DataTypes.ENUM('LOW', 'MEDIUM', 'HIGH','CRITICAL'),
     defaultValue: 'MEDIUM'
   },
 

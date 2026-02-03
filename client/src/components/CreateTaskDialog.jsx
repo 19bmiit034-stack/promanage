@@ -10,11 +10,21 @@ import {
     Button,
     Input,
     Textarea,
-    Select, 
+    Select, // Kept for Priority/Assignee
     Label,
     makeStyles,
-    Spinner
+    Spinner,
+    Dropdown, // 🟢 NEW: Rich Dropdown
+    Option,   // 🟢 NEW: Option component
+    shorthands
 } from '@fluentui/react-components';
+
+// 🟢 NEW: Import Icons
+import { 
+    BookOpenRegular, 
+    BugRegular, 
+    ClipboardTaskRegular 
+} from '@fluentui/react-icons';
 
 const useStyles = makeStyles({
     content: {
@@ -26,6 +36,11 @@ const useStyles = makeStyles({
     row: {
         display: 'flex',
         gap: '15px'
+    },
+    optionItem: {
+        display: 'flex',
+        alignItems: 'center',
+        gap: '8px'
     }
 });
 
@@ -38,20 +53,24 @@ const CreateTaskDialog = ({ open, setOpen, projectId, onTaskCreated, activeSprin
     const [priority, setPriority] = useState('MEDIUM');
     const [assigneeId, setAssigneeId] = useState('');
     
+    // 🟢 Work Item Type State
+    const [type, setType] = useState('STORY'); 
+    const [storyPoints, setStoryPoints] = useState(1);
+    
     // Data State
     const [members, setMembers] = useState([]);
     const [loadingMembers, setLoadingMembers] = useState(false);
     const [creating, setCreating] = useState(false);
 
-    // Fetch members when dialog opens
     useEffect(() => {
         if (open) {
             fetchMembers();
-            // Reset form fields
             setTitle('');
             setDescription('');
             setPriority('MEDIUM');
             setAssigneeId('');
+            setType('STORY');
+            setStoryPoints(1);
         }
     }, [open, projectId]);
 
@@ -72,19 +91,18 @@ const CreateTaskDialog = ({ open, setOpen, projectId, onTaskCreated, activeSprin
 
         setCreating(true);
         try {
-            // Prepare payload
             const payload = {
                 title,
                 description,
                 priority,
+                type,
+                storyPoints: parseInt(storyPoints, 10) || 0, 
                 assigneeId: assigneeId || null,
-                // If activeSprintId is 'BACKLOG', send null. Otherwise send the ID.
                 sprintId: activeSprintId === 'BACKLOG' ? null : activeSprintId
             };
 
             const res = await api.post(`/projects/${projectId}/tasks`, payload);
             
-            // Callback to update parent state (Optimistic update)
             if (onTaskCreated) {
                 onTaskCreated(res.data);
             }
@@ -97,11 +115,21 @@ const CreateTaskDialog = ({ open, setOpen, projectId, onTaskCreated, activeSprin
         }
     };
 
+    // Helper to get display text for the Dropdown input
+    const getTypeLabel = (t) => {
+        switch(t) {
+            case 'STORY': return 'User Story';
+            case 'BUG': return 'Bug';
+            case 'TASK': return 'Task';
+            default: return t;
+        }
+    };
+
     return (
         <Dialog open={open} onOpenChange={(e, data) => setOpen(data.open)}>
             <DialogSurface style={{ minWidth: '500px' }}>
                 <DialogBody>
-                    <DialogTitle>Create New Task</DialogTitle>
+                    <DialogTitle>Create New Work Item</DialogTitle>
                     <DialogContent className={styles.content}>
                         
                         {/* Title Input */}
@@ -111,9 +139,53 @@ const CreateTaskDialog = ({ open, setOpen, projectId, onTaskCreated, activeSprin
                                 value={title} 
                                 onChange={(e) => setTitle(e.target.value)} 
                                 style={{width: '100%'}}
-                                placeholder="e.g. Fix login bug"
+                                placeholder="e.g. User Login Feature"
                                 autoFocus
                             />
+                        </div>
+
+                        {/* 🟢 NEW ROW: Rich Dropdown & Story Points */}
+                        <div className={styles.row}>
+                            <div style={{flex: 1}}>
+                                <Label>Work Item Type</Label>
+                                <Dropdown
+                                    aria-label="Work Item Type"
+                                    value={getTypeLabel(type)}
+                                    selectedOptions={[type]}
+                                    onOptionSelect={(e, data) => setType(data.optionValue)}
+                                    style={{ width: '100%', minWidth: '0' }} // minWidth fixes flex layout issues
+                                >
+                                    <Option value="STORY" text="User Story">
+                                        <div className={styles.optionItem}>
+                                            <BookOpenRegular style={{ color: '#0078d4' }} /> {/* Azure Blue */}
+                                            <span>User Story</span>
+                                        </div>
+                                    </Option>
+                                    <Option value="BUG" text="Bug">
+                                        <div className={styles.optionItem}>
+                                            <BugRegular style={{ color: '#d13438' }} /> {/* Red */}
+                                            <span>Bug</span>
+                                        </div>
+                                    </Option>
+                                    <Option value="TASK" text="Task">
+                                        <div className={styles.optionItem}>
+                                            <ClipboardTaskRegular style={{ color: '#f2c80f' }} /> {/* Yellow/Gold */}
+                                            <span>Task</span>
+                                        </div>
+                                    </Option>
+                                </Dropdown>
+                            </div>
+                            <div style={{flex: 1}}>
+                                <Label>Story Points (Effort)</Label>
+                                <Input 
+                                    type="number"
+                                    min="0"
+                                    value={storyPoints} 
+                                    onChange={(e) => setStoryPoints(e.target.value)}
+                                    style={{width: '100%'}}
+                                    placeholder="e.g. 1, 2, 3, 5, 8"
+                                />
+                            </div>
                         </div>
 
                         {/* Description Input */}
@@ -123,12 +195,12 @@ const CreateTaskDialog = ({ open, setOpen, projectId, onTaskCreated, activeSprin
                                 value={description} 
                                 onChange={(e) => setDescription(e.target.value)} 
                                 style={{width: '100%', minHeight: '80px'}} 
-                                placeholder="Details about the task..."
+                                placeholder="Acceptance Criteria or Steps to Reproduce..."
                                 resize="vertical"
                             />
                         </div>
 
-                        {/* Priority & Assignee Row */}
+                        {/* Priority & Assignee (Kept as Select for simplicity, can upgrade later) */}
                         <div className={styles.row}>
                             <div style={{flex: 1}}>
                                 <Label>Priority</Label>

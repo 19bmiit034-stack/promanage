@@ -11,6 +11,7 @@ const commentController = require('../controllers/taskComment.controller');
 const activityController = require('../controllers/activity.controller');
 const attachmentController = require('../controllers/taskAttachment.controller'); 
 const repositoryController = require('../controllers/repository.controller');
+const analyticsController = require('../controllers/analytics.controller');
 
 // Import Middlewares
 const { authenticate, authorize } = require('../middlewares/auth.middleware');
@@ -42,6 +43,7 @@ router.post('/:projectId/sprints', authenticate, resolveProjectFromParam, isProj
 router.get('/:projectId/sprints', authenticate, resolveProjectFromParam, isProjectMember, sprintController.getProjectSprints);
 router.patch('/sprints/:sprintId/start', authenticate, resolveProjectFromSprint, isProjectManagerOrAdmin, sprintController.startSprint);
 router.patch('/sprints/:sprintId/complete', authenticate, resolveProjectFromSprint, isProjectManagerOrAdmin, sprintController.completeSprint);
+router.get('/sprints/:sprintId/burndown', authenticate, analyticsController.getBurndownData);
 
 /* ==========================================================================
    4. TASK ROUTES
@@ -49,7 +51,8 @@ router.patch('/sprints/:sprintId/complete', authenticate, resolveProjectFromSpri
 router.post('/:projectId/tasks', authenticate, resolveProjectFromParam, isProjectMember, taskController.createTask);
 router.get('/:projectId/tasks', authenticate, resolveProjectFromParam, isProjectMember, taskController.getProjectTasks);
 router.patch('/tasks/:taskId/status', authenticate, resolveProjectFromTask, isProjectMember, taskController.updateTaskStatus);
-
+router.put('/tasks/:taskId', authenticate, taskController.updateTask);
+router.get('/tasks/:taskId', authenticate, taskController.getTaskDetails);
 /* ==========================================================================
    5. TASK EXTRAS (Comments & Attachments)
    ========================================================================== */
@@ -87,4 +90,5 @@ router.delete(
 
 // Inside TASK ROUTES section
 router.get('/tasks/:taskId', authenticate, resolveProjectFromTask, isProjectMember, taskController.getTaskDetails);
+
 module.exports = router;

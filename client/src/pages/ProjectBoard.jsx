@@ -7,6 +7,8 @@ import CreateTaskDialog from '../components/CreateTaskDialog';
 import CreateSprintDialog from '../components/CreateSprintDialog';
 import TaskDetailDialog from '../components/TaskDetailDialog';
 import ProjectSettingsDialog from '../components/ProjectSettingsDialog';
+import BurndownChart from '../components/BurndownChart';
+
 import {
     makeStyles,
     Button,
@@ -19,9 +21,25 @@ import {
     tokens,
     Dropdown,
     Option,
-    Badge
+    Badge,
+    Dialog,
+    DialogSurface,
+    DialogBody,
+    DialogContent,
+    DialogActions
 } from '@fluentui/react-components';
-import { AddRegular, CalendarLtrRegular, PlayRegular, CheckmarkCircleRegular, SettingsRegular } from '@fluentui/react-icons';
+
+import {
+    AddRegular,
+    CalendarLtrRegular,
+    PlayRegular,
+    CheckmarkCircleRegular,
+    SettingsRegular,
+    DataUsageRegular,
+    BookOpenRegular,       // For Story
+    BugRegular,            // For Bug
+    ClipboardTaskRegular   // For Task
+} from '@fluentui/react-icons';
 
 const useStyles = makeStyles({
     container: {
@@ -122,6 +140,8 @@ const ProjectBoard = () => {
     const [selectedTaskId, setSelectedTaskId] = useState(null);
     const [isSettingsOpen, setIsSettingsOpen] = useState(false);
 
+    const [isAnalyticsOpen, setIsAnalyticsOpen] = useState(false);
+
     const [socket, setSocket] = useState(null);
 
     useEffect(() => {
@@ -130,12 +150,12 @@ const ProjectBoard = () => {
         setSocket(newSocket);
 
         // 2. Join this Project's Room
-        newSocket.emit('join_project', projectId); // 'id' is from useParams()
+        newSocket.emit('join_project', projectId);
 
         // 3. Listen for Updates
         newSocket.on('task_updated', (updatedTask) => {
             console.log("Real-time update received:", updatedTask);
-            fetchData();  
+            fetchData();
         });
 
         // Cleanup
@@ -245,6 +265,19 @@ const ProjectBoard = () => {
 
     const currentSprint = sprints.find(s => s.id === selectedSprintId);
 
+    // 🟢 Helper to determine Badge Icon and Color
+    const getTaskBadge = (type) => {
+        switch (type) {
+            case 'BUG':
+                return { icon: <BugRegular />, color: 'danger', text: 'Bug' };
+            case 'TASK':
+                return { icon: <ClipboardTaskRegular />, color: 'warning', text: 'Task' };
+            case 'STORY':
+            default:
+                return { icon: <BookOpenRegular />, color: 'brand', text: 'Story' };
+        }
+    };
+
     if (loading) return <Spinner label="Loading board..." />;
 
     return (
@@ -289,17 +322,25 @@ const ProjectBoard = () => {
                                 >
                                     Complete Sprint
                                 </Button>
+
                             )}
                             {currentSprint.status === 'COMPLETED' && (
                                 <Badge color="success" shape="rounded" appearance="tint">
                                     Sprint Completed
                                 </Badge>
                             )}
+                            <Button
+                                icon={<DataUsageRegular />}
+                                onClick={() => setIsAnalyticsOpen(true)}
+                                appearance="subtle"
+                            >
+                                Analytics
+                            </Button>
                         </>
                     )}
                 </div>
 
-                {/* RIGHT SIDE CONTROLS (Merged Correctly) */}
+                {/* RIGHT SIDE CONTROLS */}
                 <div className={styles.controls}>
                     <Button icon={<SettingsRegular />} onClick={() => setIsSettingsOpen(true)}>
                         Settings
@@ -329,33 +370,52 @@ const ProjectBoard = () => {
                                         ref={provided.innerRef}
                                         {...provided.droppableProps}
                                     >
-                                        {tasksToDisplay[columnId]?.map((task, index) => (
-                                            <Draggable key={task.id} draggableId={task.id.toString()} index={index}>
-                                                {(provided) => (
-                                                    <Card
-                                                        className={styles.taskCard}
-                                                        ref={provided.innerRef}
-                                                        {...provided.draggableProps}
-                                                        {...provided.dragHandleProps}
-                                                        onClick={() => {
-                                                            setSelectedTaskId(task.id);
-                                                            setIsDetailOpen(true);
-                                                        }}
-                                                    >
-                                                        <Text className={styles.taskTitle}>{task.title}</Text>
-                                                        <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '10px' }}>
-                                                            <Text size={200} style={{ color: '#666' }}>#{task.id}</Text>
-                                                            <Avatar name="Unassigned" color="colorful" size={24} />
-                                                        </div>
-                                                        <div style={{ marginTop: '5px', display: 'flex', gap: '5px' }}>
-                                                            <Badge color={task.priority === 'HIGH' ? 'danger' : 'secondary'} shape="rounded" appearance="tint">
-                                                                {task.priority}
-                                                            </Badge>
-                                                        </div>
-                                                    </Card>
-                                                )}
-                                            </Draggable>
-                                        ))}
+                                        {tasksToDisplay[columnId]?.map((task, index) => {
+                                            const badgeInfo = getTaskBadge(task.type);
+                                            return (
+                                                <Draggable key={task.id} draggableId={task.id.toString()} index={index}>
+                                                    {(provided) => (
+                                                        <Card
+                                                            className={styles.taskCard}
+                                                            ref={provided.innerRef}
+                                                            {...provided.draggableProps}
+                                                            {...provided.dragHandleProps}
+                                                            onClick={() => {
+                                                                setSelectedTaskId(task.id);
+                                                                setIsDetailOpen(true);
+                                                            }}
+                                                        >
+                                                            {/*  Card Header: Type Icon & Points */}
+                                                            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '5px' }}>
+                                                                <Badge 
+                                                                    appearance="outline" 
+                                                                    color={badgeInfo.color} 
+                                                                    icon={badgeInfo.icon}
+                                                                >
+                                                                    {task.type || 'STORY'}
+                                                                </Badge>
+
+                                                                {task.storyPoints > 0 && (
+                                                                    <Badge appearance="tint" color="informative">{task.storyPoints} pts</Badge>
+                                                                )}
+                                                            </div>
+                                                            
+                                                            <Text className={styles.taskTitle}>{task.title}</Text>
+                                                            
+                                                            <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '10px' }}>
+                                                                <Text size={200} style={{ color: '#666' }}>#{task.id}</Text>
+                                                                <Avatar name="Unassigned" color="colorful" size={24} />
+                                                            </div>
+                                                            <div style={{ marginTop: '5px', display: 'flex', gap: '5px' }}>
+                                                                <Badge color={task.priority === 'HIGH' ? 'danger' : 'secondary'} shape="rounded" appearance="tint">
+                                                                    {task.priority}
+                                                                </Badge>
+                                                            </div>
+                                                        </Card>
+                                                    )}
+                                                </Draggable>
+                                            );
+                                        })}
                                         {provided.placeholder}
                                     </div>
                                 )}
@@ -393,6 +453,19 @@ const ProjectBoard = () => {
                 taskId={selectedTaskId}
                 onTaskUpdated={fetchData}
             />
+
+            <Dialog open={isAnalyticsOpen} onOpenChange={(e, data) => setIsAnalyticsOpen(data.open)}>
+                <DialogSurface style={{ minWidth: '700px' }}>
+                    <DialogBody>
+                        <DialogContent>
+                            <BurndownChart sprintId={selectedSprintId} />
+                        </DialogContent>
+                        <DialogActions>
+                            <Button appearance="secondary" onClick={() => setIsAnalyticsOpen(false)}>Close</Button>
+                        </DialogActions>
+                    </DialogBody>
+                </DialogSurface>
+            </Dialog>
         </div>
     );
 };
