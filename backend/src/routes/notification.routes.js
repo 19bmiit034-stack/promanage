@@ -6,7 +6,7 @@ const { authenticate } = require('../middlewares/auth.middleware')
 router.get(
   '/notifications',
   authenticate,
-  notificationController.getMyNotifications
+  notificationController.getNotifications
 );
 
 router.patch(
@@ -14,4 +14,6 @@ router.patch(
   authenticate,
   notificationController.markAsRead
 );
+
+router.get('/unread-count', authenticate, notificationController.getUnreadCount);
 module.exports = router;

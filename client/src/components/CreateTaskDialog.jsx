@@ -1,220 +1,182 @@
-import React, { useEffect, useState, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import api from '../api/axios';
 import {
-  Dialog,
-  DialogSurface,
-  DialogBody,
-  DialogTitle,
-  DialogContent,
-  DialogActions,
-  Button,
-  Text,
-  Avatar,
-  Textarea,
-  TabList,
-  Tab,
-  makeStyles,
-  Spinner,
-  Persona,
-  Caption1,
-  Link
+    Dialog,
+    DialogSurface,
+    DialogBody,
+    DialogTitle,
+    DialogContent,
+    DialogActions,
+    Button,
+    Input,
+    Textarea,
+    Select, 
+    Label,
+    makeStyles,
+    Spinner
 } from '@fluentui/react-components';
-import { AttachRegular, SendRegular, DeleteRegular, ArrowDownloadRegular } from '@fluentui/react-icons';
 
 const useStyles = makeStyles({
-  container: { display: 'flex', flexDirection: 'column', gap: '20px', minHeight: '400px' },
-  headerMeta: { display: 'flex', gap: '20px', color: '#666', fontSize: '12px' },
-  section: { marginTop: '20px' },
-  commentList: { display: 'flex', flexDirection: 'column', gap: '15px', marginTop: '10px', maxHeight: '200px', overflowY: 'auto' },
-  comment: { display: 'flex', gap: '10px', alignItems: 'flex-start' },
-  commentBox: { display: 'flex', gap: '10px', marginTop: '15px' },
-  attachmentList: { display: 'flex', flexDirection: 'column', gap: '10px', marginTop: '10px' },
-  attachmentItem: { 
-    display: 'flex', alignItems: 'center', justifyContent: 'space-between', 
-    padding: '8px', border: '1px solid #eee', borderRadius: '4px' 
-  },
-  uploadBtn: { marginTop: '10px' }
+    content: {
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '15px',
+        marginTop: '10px'
+    },
+    row: {
+        display: 'flex',
+        gap: '15px'
+    }
 });
 
-const TaskDetailDialog = ({ open, setOpen, taskId, onTaskUpdated }) => {
-  const styles = useStyles();
-  const fileInputRef = useRef(null); // Hidden file input
-  
-  const [task, setTask] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [newComment, setNewComment] = useState('');
-  const [activeTab, setActiveTab] = useState('comments');
-  const [uploading, setUploading] = useState(false);
+const CreateTaskDialog = ({ open, setOpen, projectId, onTaskCreated, activeSprintId }) => {
+    const styles = useStyles();
+    
+    // Form State
+    const [title, setTitle] = useState('');
+    const [description, setDescription] = useState('');
+    const [priority, setPriority] = useState('MEDIUM');
+    const [assigneeId, setAssigneeId] = useState('');
+    
+    // Data State
+    const [members, setMembers] = useState([]);
+    const [loadingMembers, setLoadingMembers] = useState(false);
+    const [creating, setCreating] = useState(false);
 
-  useEffect(() => {
-    if (open && taskId) {
-      fetchTaskDetails();
-    }
-  }, [open, taskId]);
+    // Fetch members when dialog opens
+    useEffect(() => {
+        if (open) {
+            fetchMembers();
+            // Reset form fields
+            setTitle('');
+            setDescription('');
+            setPriority('MEDIUM');
+            setAssigneeId('');
+        }
+    }, [open, projectId]);
 
-  const fetchTaskDetails = async () => {
-    setLoading(true);
-    try {
-      const res = await api.get(`/projects/tasks/${taskId}`);
-      setTask(res.data);
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setLoading(false);
-    }
-  };
+    const fetchMembers = async () => {
+        setLoadingMembers(true);
+        try {
+            const res = await api.get(`/projects/${projectId}/members`);
+            setMembers(res.data);
+        } catch (err) {
+            console.error("Failed to fetch project members");
+        } finally {
+            setLoadingMembers(false);
+        }
+    };
 
-  const handlePostComment = async () => {
-    if (!newComment.trim()) return;
-    try {
-      await api.post(`/projects/tasks/${taskId}/comments`, { comment: newComment });
-      setNewComment('');
-      fetchTaskDetails(); 
-    } catch (err) {
-      alert('Failed to post comment');
-    }
-  };
+    const handleSubmit = async () => {
+        if (!title.trim()) return;
 
-  const handleFileUpload = async (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
+        setCreating(true);
+        try {
+            // Prepare payload
+            const payload = {
+                title,
+                description,
+                priority,
+                assigneeId: assigneeId || null,
+                // If activeSprintId is 'BACKLOG', send null. Otherwise send the ID.
+                sprintId: activeSprintId === 'BACKLOG' ? null : activeSprintId
+            };
 
-    const formData = new FormData();
-    formData.append('file', file);
+            const res = await api.post(`/projects/${projectId}/tasks`, payload);
+            
+            // Callback to update parent state (Optimistic update)
+            if (onTaskCreated) {
+                onTaskCreated(res.data);
+            }
+            
+            setOpen(false);
+        } catch (err) {
+            alert(err.response?.data?.message || 'Failed to create task');
+        } finally {
+            setCreating(false);
+        }
+    };
 
-    setUploading(true);
-    try {
-      await api.post(`/projects/tasks/${taskId}/attachments`, formData, {
-        headers: { 'Content-Type': 'multipart/form-data' }
-      });
-      fetchTaskDetails(); // Refresh list
-    } catch (err) {
-      alert('Upload failed');
-    } finally {
-      setUploading(false);
-    }
-  };
+    return (
+        <Dialog open={open} onOpenChange={(e, data) => setOpen(data.open)}>
+            <DialogSurface style={{ minWidth: '500px' }}>
+                <DialogBody>
+                    <DialogTitle>Create New Task</DialogTitle>
+                    <DialogContent className={styles.content}>
+                        
+                        {/* Title Input */}
+                        <div>
+                            <Label required>Title</Label>
+                            <Input 
+                                value={title} 
+                                onChange={(e) => setTitle(e.target.value)} 
+                                style={{width: '100%'}}
+                                placeholder="e.g. Fix login bug"
+                                autoFocus
+                            />
+                        </div>
 
-  if (!open) return null;
+                        {/* Description Input */}
+                        <div>
+                            <Label>Description</Label>
+                            <Textarea 
+                                value={description} 
+                                onChange={(e) => setDescription(e.target.value)} 
+                                style={{width: '100%', minHeight: '80px'}} 
+                                placeholder="Details about the task..."
+                                resize="vertical"
+                            />
+                        </div>
 
-  return (
-    <Dialog open={open} onOpenChange={(e, data) => setOpen(data.open)}>
-      <DialogSurface style={{ minWidth: '600px', maxWidth: '800px' }}>
-        <DialogBody>
-          <DialogTitle>
-            {task ? (
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                {task.title}
-                <span style={{ fontSize: '12px', padding: '2px 8px', borderRadius: '4px', background: '#eee' }}>
-                  {task.status}
-                </span>
-              </div>
-            ) : 'Loading Task...'}
-          </DialogTitle>
-
-          <DialogContent className={styles.container}>
-            {loading || !task ? (
-              <div style={{ padding: '50px', textAlign: 'center' }}><Spinner label="Loading details..." /></div>
-            ) : (
-              <>
-                <div className={styles.headerMeta}>
-                   <Persona name={task.assignee?.name || "Unassigned"} secondaryText="Assignee" avatar={{ color: 'colorful' }} />
-                   <Persona name={task.priority} secondaryText="Priority" />
-                </div>
-
-                <div>
-                  <Text weight="semibold">Description</Text>
-                  <div style={{ marginTop: '5px', padding: '10px', background: '#f9f9f9', borderRadius: '4px' }}>
-                    {task.description || "No description provided."}
-                  </div>
-                </div>
-
-                <div>
-                  <TabList selectedValue={activeTab} onTabSelect={(e, data) => setActiveTab(data.value)}>
-                    <Tab value="comments">Comments</Tab>
-                    <Tab value="attachments">Attachments ({task.TaskAttachments?.length || 0})</Tab>
-                    <Tab value="history">History</Tab>
-                  </TabList>
-
-                  {/* COMMENTS TAB */}
-                  {activeTab === 'comments' && (
-                    <div className={styles.section}>
-                      <div className={styles.commentBox}>
-                        <Textarea 
-                          placeholder="Add a comment..." 
-                          value={newComment} 
-                          onChange={(e) => setNewComment(e.target.value)}
-                          style={{ flex: 1 }}
-                        />
-                        <Button icon={<SendRegular />} appearance="primary" onClick={handlePostComment}>Post</Button>
-                      </div>
-                      <div className={styles.commentList}>
-                        {task.TaskComments?.map(comment => (
-                          <div key={comment.id} className={styles.comment}>
-                            <Avatar name={comment.User?.name} size={24} />
-                            <div>
-                              <div style={{display:'flex', gap:'10px', alignItems:'baseline'}}>
-                                <Text weight="semibold">{comment.User?.name}</Text>
-                                <Caption1>{new Date(comment.createdAt).toLocaleString()}</Caption1>
-                              </div>
-                              <Text>{comment.comment}</Text>
+                        {/* Priority & Assignee Row */}
+                        <div className={styles.row}>
+                            <div style={{flex: 1}}>
+                                <Label>Priority</Label>
+                                <Select 
+                                    value={priority} 
+                                    onChange={(e, data) => setPriority(data.value)}
+                                    style={{width: '100%'}}
+                                >
+                                    <option value="LOW">Low</option>
+                                    <option value="MEDIUM">Medium</option>
+                                    <option value="HIGH">High</option>
+                                    <option value="CRITICAL">Critical</option>
+                                </Select>
                             </div>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
 
-                  {/* ATTACHMENTS TAB */}
-                  {activeTab === 'attachments' && (
-                    <div className={styles.section}>
-                      <input 
-                        type="file" 
-                        ref={fileInputRef} 
-                        style={{ display: 'none' }} 
-                        onChange={handleFileUpload} 
-                      />
-                      <Button 
-                        icon={<AttachRegular />} 
-                        onClick={() => fileInputRef.current.click()}
-                        disabled={uploading}
-                      >
-                        {uploading ? 'Uploading...' : 'Upload File'}
-                      </Button>
-
-                      <div className={styles.attachmentList}>
-                        {task.TaskAttachments?.map(file => (
-                          <div key={file.id} className={styles.attachmentItem}>
-                            <div style={{display:'flex', gap:'10px', alignItems:'center'}}>
-                                <div style={{width:'30px', height:'30px', background:'#eee', display:'flex', alignItems:'center', justifyContent:'center', borderRadius:'4px'}}>
-                                    📄
-                                </div>
-                                <div>
-                                    <Link href={`http://localhost:5000/${file.fileUrl}`} target="_blank" style={{display:'block', fontWeight:'600'}}>
-                                        {file.fileUrl.split('-').pop()} {/* Simple hack to show filename */}
-                                    </Link>
-                                    <Caption1>Uploaded by {file.uploader?.name}</Caption1>
-                                </div>
+                            <div style={{flex: 1}}>
+                                <Label>Assignee</Label>
+                                <Select 
+                                    value={assigneeId} 
+                                    onChange={(e, data) => setAssigneeId(data.value)}
+                                    style={{width: '100%'}}
+                                    disabled={loadingMembers}
+                                >
+                                    <option value="">Unassigned</option>
+                                    {members.map(m => (
+                                        <option key={m.userId} value={m.userId}>
+                                            {m.User?.name || m.User?.email}
+                                        </option>
+                                    ))}
+                                </Select>
                             </div>
-                            <Button icon={<ArrowDownloadRegular />} appearance="subtle" onClick={() => window.open(`http://localhost:5000/${file.fileUrl}`, '_blank')} />
-                          </div>
-                        ))}
-                        {task.TaskAttachments?.length === 0 && <Text style={{color:'#999'}}>No files attached.</Text>}
-                      </div>
-                    </div>
-                  )}
-                </div>
-              </>
-            )}
-          </DialogContent>
+                        </div>
 
-          <DialogActions>
-            <Button appearance="secondary" onClick={() => setOpen(false)}>Close</Button>
-          </DialogActions>
-        </DialogBody>
-      </DialogSurface>
-    </Dialog>
-  );
+                    </DialogContent>
+                    <DialogActions>
+                        <Button appearance="secondary" onClick={() => setOpen(false)}>Cancel</Button>
+                        <Button 
+                            appearance="primary" 
+                            onClick={handleSubmit} 
+                            disabled={creating || !title.trim()}
+                        >
+                            {creating ? <Spinner size="tiny" /> : 'Create'}
+                        </Button>
+                    </DialogActions>
+                </DialogBody>
+            </DialogSurface>
+        </Dialog>
+    );
 };
 
-export default TaskDetailDialog;
+export default CreateTaskDialog;

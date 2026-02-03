@@ -19,6 +19,7 @@ exports.addComment = async (req, res) => {
       return res.status(404).json({ message: 'Task not found' });
     }
 
+    // 1. Check Permissions
     const member = await ProjectMember.findOne({
       where: { projectId: task.projectId, userId: req.user.id }
     });
@@ -26,12 +27,26 @@ exports.addComment = async (req, res) => {
     if (!member) {
       return res.status(403).json({ message: 'Not a project member' });
     }
+
+    // 2. Create the Comment
     const newComment = await TaskComment.create({
       taskId,
       userId: req.user.id,
-      comment 
+      comment
     });
 
+    // 3. Fetch Full Data (Need User info for the UI)
+    const fullComment = await TaskComment.findByPk(newComment.id, {
+      include: [{ model: User, attributes: ['id', 'name', 'role'] }]
+    });
+
+    // 4. Socket.io Emit (Real-time update)
+    const io = req.app.get('io');
+    if (io) {
+      io.to(`project_${task.projectId}`).emit('comment_added', fullComment);
+    }
+
+    // 5. Log Activity
     await ActivityLog.create({
       projectId: task.projectId,
       userId: req.user.id,
@@ -39,17 +54,20 @@ exports.addComment = async (req, res) => {
       message: `Comment added to task "${task.title}"`
     });
 
-    // Notify task assignee (if different user)
+    // 6. Notify Assignee (if different user)
     if (task.assigneeId && task.assigneeId !== req.user.id) {
       await sendNotification({
         userId: task.assigneeId,
         projectId: task.projectId,
         title: 'New Comment on Task',
-        message: `New comment on task "${task.title}"`
+        message: `New comment on task "${task.title}"`,
+        io: req.app.get('io')
       });
     }
 
-    res.status(201).json(comment);
+    // RETURN THE FULL OBJECT (Important for Frontend)
+    res.status(201).json(fullComment);
+
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -88,6 +106,7 @@ exports.getTaskComments = async (req, res) => {
     });
 
     res.json(comments);
+
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

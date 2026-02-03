@@ -54,7 +54,8 @@ exports.createTask = async (req, res) => {
           userId: assigneeId,
           projectId,
           title: 'New Task Assigned',
-          message: `You were assigned task "${task.title}"`
+          message: `You were assigned task "${task.title}"`,
+          io: req.app.get('io') 
         });
 
         await sendEmail({
@@ -160,10 +161,24 @@ exports.updateTaskStatus = async (req, res) => {
 
     await task.save();
 
-
+    // ---------------------------------------------------------
+    //  SOCKET.IO REAL-TIME TRIGGER
+    // ---------------------------------------------------------
+    const io = req.app.get('io'); // Get the IO instance attached in server.js
+    if (io) {
+      // Emit to everyone in the project room
+      io.to(`project_${task.projectId}`).emit('task_updated', {
+        taskId: task.id,
+        status: task.status,
+        sprintId: task.sprintId,
+        updatedBy: req.user.id,
+        message: 'Task updated'
+      });
+      console.log(`Socket emitted: task_updated for Task #${task.id}`);
+    }
+    // ---------------------------------------------------------
 
     // 5. Log the Activity
-    // We customize the message depending on what changed
     let logMessage = '';
 
     if (status && sprintId !== undefined) {
@@ -178,7 +193,7 @@ exports.updateTaskStatus = async (req, res) => {
       await ActivityLog.create({
         projectId: task.projectId,
         userId: req.user.id,
-        taskId: task.id, 
+        taskId: task.id,
         action: 'TASK_UPDATED',
         message: logMessage
       });
@@ -186,7 +201,7 @@ exports.updateTaskStatus = async (req, res) => {
 
     // 6. Notify the Assignee (if it's not the person making the change)
     if (task.assigneeId && task.assigneeId !== req.user.id) {
-      const { User, Notification } = require('../models'); // Ensure models are imported
+      const { User, Notification } = require('../models'); 
       const user = await User.findByPk(task.assigneeId);
 
       // Prevent crash if user not found
@@ -195,7 +210,8 @@ exports.updateTaskStatus = async (req, res) => {
           userId: task.assigneeId,
           projectId: task.projectId,
           title: 'Task Status Updated',
-          message: `Task "${task.title}" moved to ${status}`
+          message: `Task "${task.title}" moved to ${status}`,
+          io: req.app.get('io')
         });
 
         await sendEmail({
@@ -204,7 +220,7 @@ exports.updateTaskStatus = async (req, res) => {
           html: taskStatusEmail({
             userName: user.name,
             taskTitle: task.title,
-            status
+            status: status || 'updated'
           })
         });
       }
@@ -212,6 +228,7 @@ exports.updateTaskStatus = async (req, res) => {
 
     res.json(task);
   } catch (err) {
+    console.error("Update Task Error:", err);
     res.status(500).json({ error: err.message });
   }
 };

@@ -16,7 +16,8 @@ import {
     Persona,
     Spinner,
     Badge,
-    makeStyles
+    makeStyles,
+    Select //  Added Select for Role Dropdown
 } from '@fluentui/react-components';
 import {
     PeopleRegular,
@@ -27,14 +28,21 @@ import {
 } from '@fluentui/react-icons';
 
 const useStyles = makeStyles({
-    container: { minHeight: '300px' },
+    container: { minHeight: '350px' },
     list: { display: 'flex', flexDirection: 'column', gap: '10px', marginTop: '15px' },
     item: {
         display: 'flex', alignItems: 'center', justifyContent: 'space-between',
         padding: '10px', background: '#f9f9f9', borderRadius: '4px'
     },
     searchBox: { display: 'flex', gap: '10px', marginBottom: '10px' },
-    repoLink: { textDecoration: 'none', color: '#0078d4', fontWeight: '600' }
+    repoLink: { textDecoration: 'none', color: '#0078d4', fontWeight: '600' },
+    searchResultItem: {
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        padding: '8px',
+        borderBottom: '1px solid #eee'
+    }
 });
 
 const ProjectSettingsDialog = ({ open, setOpen, projectId }) => {
@@ -44,11 +52,13 @@ const ProjectSettingsDialog = ({ open, setOpen, projectId }) => {
     // Data States
     const [members, setMembers] = useState([]);
     const [repos, setRepos] = useState([]);
-    const [loading, setLoading] = useState(false);
-
-    // Form States
+    
+    // Search & Add States
     const [searchQuery, setSearchQuery] = useState('');
     const [searchResults, setSearchResults] = useState([]);
+    const [selectedRole, setSelectedRole] = useState('DEVELOPER'); //  Default Role State
+
+    // Repo States
     const [newRepoName, setNewRepoName] = useState('');
     const [newRepoUrl, setNewRepoUrl] = useState('');
 
@@ -56,6 +66,10 @@ const ProjectSettingsDialog = ({ open, setOpen, projectId }) => {
         if (open) {
             fetchMembers();
             fetchRepos();
+            // Reset states on open
+            setSearchResults([]);
+            setSearchQuery('');
+            setSelectedRole('DEVELOPER');
         }
     }, [open, projectId]);
 
@@ -82,18 +96,28 @@ const ProjectSettingsDialog = ({ open, setOpen, projectId }) => {
         if (!searchQuery) return;
         try {
             const res = await api.get(`/auth/search?q=${searchQuery}`);
-            setSearchResults(res.data);
+            
+            //  LOGIC FIX: Filter out users who are ALREADY members
+            const currentMemberIds = members.map(m => m.userId);
+            const filteredUsers = res.data.filter(u => !currentMemberIds.includes(u.id));
+            
+            setSearchResults(filteredUsers);
         } catch (err) {
             alert('Search failed');
         }
     };
 
-    const handleAddMember = async (userId, role = 'DEVELOPER') => {
+    const handleAddMember = async (userId) => {
         try {
-            await api.post(`/projects/${projectId}/members`, { userId, role });
+            //  Use the 'selectedRole' state when adding
+            await api.post(`/projects/${projectId}/members`, { 
+                userId, 
+                role: selectedRole 
+            });
+            
             setSearchQuery('');
             setSearchResults([]);
-            fetchMembers();
+            fetchMembers(); // Refresh the list
         } catch (err) {
             alert(err.response?.data?.message || 'Failed to add member');
         }
@@ -107,7 +131,6 @@ const ProjectSettingsDialog = ({ open, setOpen, projectId }) => {
         } catch (err) {
             alert('Failed to remove member');
         }
-
     };
 
     const handleAddRepo = async () => {
@@ -133,7 +156,7 @@ const ProjectSettingsDialog = ({ open, setOpen, projectId }) => {
 
     return (
         <Dialog open={open} onOpenChange={(e, data) => setOpen(data.open)}>
-            <DialogSurface style={{ minWidth: '500px' }}>
+            <DialogSurface style={{ minWidth: '600px' }}>
                 <DialogBody>
                     <DialogTitle>Project Settings</DialogTitle>
                     <DialogContent className={styles.container}>
@@ -154,17 +177,42 @@ const ProjectSettingsDialog = ({ open, setOpen, projectId }) => {
                                         onChange={(e) => setSearchQuery(e.target.value)}
                                         contentAfter={<SearchRegular onClick={handleSearchUser} style={{ cursor: 'pointer' }} />}
                                         style={{ flex: 1 }}
+                                        onKeyDown={(e) => e.key === 'Enter' && handleSearchUser()}
                                     />
+                                    <Button onClick={handleSearchUser}>Search</Button>
                                 </div>
 
-                                {/* Search Results Dropdown (Simplified) */}
+                                {/*  IMPROVED SEARCH RESULTS */}
                                 {searchResults.length > 0 && (
-                                    <div style={{ border: '1px solid #ddd', padding: '10px', marginBottom: '10px' }}>
-                                        <Text weight="semibold">Search Results:</Text>
+                                    <div style={{ border: '1px solid #ddd', padding: '10px', marginBottom: '10px', borderRadius: '4px' }}>
+                                        <Text weight="semibold" style={{ marginBottom: '10px', display: 'block' }}>
+                                            Select User & Role:
+                                        </Text>
+                                        
                                         {searchResults.map(user => (
-                                            <div key={user.id} className={styles.item} style={{ marginTop: '5px' }}>
-                                                <Persona name={user.name} secondaryText={user.email} />
-                                                <Button size="small" onClick={() => handleAddMember(user.id)}>Add</Button>
+                                            <div key={user.id} className={styles.searchResultItem}>
+                                                <Persona 
+                                                    name={user.name} 
+                                                    secondaryText={user.email} 
+                                                    avatar={{ color: 'colorful' }}
+                                                />
+                                                <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
+                                                    {/* ROLE SELECTOR */}
+                                                    <Select 
+                                                        value={selectedRole}
+                                                        onChange={(e, data) => setSelectedRole(data.value)}
+                                                        style={{ minWidth: '120px' }}
+                                                    >
+                                                        <option value="DEVELOPER">Developer</option>
+                                                        <option value="QA">QA</option>
+                                                        <option value="PROJECT_MANAGER">Manager</option>
+                                                        <option value="VIEWER">Viewer</option>
+                                                    </Select>
+                                                    
+                                                    <Button appearance="primary" size="small" onClick={() => handleAddMember(user.id)}>
+                                                        Add
+                                                    </Button>
+                                                </div>
                                             </div>
                                         ))}
                                     </div>
@@ -177,7 +225,7 @@ const ProjectSettingsDialog = ({ open, setOpen, projectId }) => {
                                         <div key={m.userId} className={styles.item}>
                                             <Persona
                                                 name={m.User?.name}
-                                                secondaryText={m.role}
+                                                secondaryText={m.role.replace('_', ' ')} // Format role nicely
                                                 avatar={{ color: 'colorful' }}
                                             />
                                             {m.role !== 'PROJECT_MANAGER' && (
@@ -186,6 +234,9 @@ const ProjectSettingsDialog = ({ open, setOpen, projectId }) => {
                                                     appearance="subtle"
                                                     onClick={() => handleRemoveMember(m.userId)}
                                                 />
+                                            )}
+                                            {m.role === 'PROJECT_MANAGER' && (
+                                                <Badge appearance="tint">Owner</Badge>
                                             )}
                                         </div>
                                     ))}

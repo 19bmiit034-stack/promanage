@@ -4,7 +4,7 @@ const authController = require('../controllers/auth.controller');
 const {authenticate,authorize} = require('../middlewares/auth.middleware');
 const sendEmail = require("../utils/emailService")
 
-router.post('/register',authenticate,authorize('ADMIN','PM') ,authController.register);
+router.post('/signup', authController.signup);
 router.post('/login', authController.login);
 router.post('/change-password', authenticate, authController.changePassword);
 router.get('/search', authenticate, authController.searchUsers);

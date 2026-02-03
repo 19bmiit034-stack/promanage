@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext'; // <--- UPDATED IMPORT
 import {
   Card,
@@ -50,15 +50,15 @@ const Login = () => {
   const navigate = useNavigate();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  
+
   // Using Context Hook
-  const { login, loading, error } = useAuth(); 
+  const { login, loading, error } = useAuth();
 
   const handleLogin = async (e) => {
     e.preventDefault();
     const success = await login(email, password);
     if (success) {
-      navigate('/'); 
+      navigate('/');
     }
   };
 
@@ -71,7 +71,7 @@ const Login = () => {
         </div>
 
         <form onSubmit={handleLogin} style={{ display: 'flex', flexDirection: 'column', gap: '15px' }}>
-          
+
           <div className={styles.inputGroup}>
             <Label htmlFor="email">Work Email</Label>
             <Input
@@ -100,14 +100,18 @@ const Login = () => {
 
           {error && <Text className={styles.error}>{error}</Text>}
 
-          <Button 
-            appearance="primary" 
-            type="submit" 
+          <Button
+            appearance="primary"
+            type="submit"
             size="large"
             disabled={loading}
           >
             {loading ? <Spinner size="tiny" /> : 'Sign In'}
           </Button>
+
+          <div style={{ textAlign: 'center', marginTop: '15px' }}>
+            <Text>Don't have an account? <Link to="/register" style={{ color: '#0078d4', textDecoration: 'none' }}>Sign Up</Link></Text>
+          </div>
         </form>
       </Card>
     </div>

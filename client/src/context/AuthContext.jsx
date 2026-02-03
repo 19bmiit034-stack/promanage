@@ -1,4 +1,4 @@
-import React, { createContext, useState, useContext, useEffect } from 'react';
+import React, { createContext, useState, useContext } from 'react';
 import api from '../api/axios';
 
 // 1. Create the Context
@@ -6,20 +6,21 @@ const AuthContext = createContext(null);
 
 // 2. Create the Provider Component
 export const AuthProvider = ({ children }) => {
-  const [user, setUser] = useState(null);
-  const [token, setToken] = useState(null);
+  // 🟢 FIX: Initialize state directly from localStorage (Lazy Initialization)
+  // This prevents the "null" state on refresh that causes redirects
+  const [user, setUser] = useState(() => {
+    const savedUser = localStorage.getItem('user');
+    return savedUser ? JSON.parse(savedUser) : null;
+  });
+
+  const [token, setToken] = useState(() => {
+    return localStorage.getItem('token') || null;
+  });
+
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
 
-  // Check for saved token on app start
-  useEffect(() => {
-    const savedUser = localStorage.getItem('user');
-    const savedToken = localStorage.getItem('token');
-    if (savedUser && savedToken) {
-      setUser(JSON.parse(savedUser));
-      setToken(savedToken);
-    }
-  }, []);
+  // 🔴 REMOVED: The useEffect hook is no longer needed because we initialized state above.
 
   const login = async (email, password) => {
     setLoading(true);

@@ -1,3 +1,4 @@
+import { io } from 'socket.io-client';
 import React, { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { DragDropContext, Droppable, Draggable } from '@hello-pangea/dnd';
@@ -5,7 +6,7 @@ import api from '../api/axios';
 import CreateTaskDialog from '../components/CreateTaskDialog';
 import CreateSprintDialog from '../components/CreateSprintDialog';
 import TaskDetailDialog from '../components/TaskDetailDialog';
-import ProjectSettingsDialog from '../components/ProjectSettingsDialog'; // 🟢 Added
+import ProjectSettingsDialog from '../components/ProjectSettingsDialog';
 import {
     makeStyles,
     Button,
@@ -116,11 +117,30 @@ const ProjectBoard = () => {
     const [selectedSprintId, setSelectedSprintId] = useState('BACKLOG');
     const [isTaskDialogOpen, setIsTaskDialogOpen] = useState(false);
     const [isSprintDialogOpen, setIsSprintDialogOpen] = useState(false);
-    
-    // 🟢 NEW STATES
+
     const [isDetailOpen, setIsDetailOpen] = useState(false);
     const [selectedTaskId, setSelectedTaskId] = useState(null);
     const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+
+    const [socket, setSocket] = useState(null);
+
+    useEffect(() => {
+        // 1. Connect
+        const newSocket = io('http://localhost:5000');
+        setSocket(newSocket);
+
+        // 2. Join this Project's Room
+        newSocket.emit('join_project', projectId); // 'id' is from useParams()
+
+        // 3. Listen for Updates
+        newSocket.on('task_updated', (updatedTask) => {
+            console.log("Real-time update received:", updatedTask);
+            fetchData();  
+        });
+
+        // Cleanup
+        return () => newSocket.disconnect();
+    }, [projectId]);
 
     useEffect(() => {
         fetchData();
@@ -360,7 +380,7 @@ const ProjectBoard = () => {
                 projectId={projectId}
                 onSprintCreated={handleSprintCreated}
             />
-            
+
             <ProjectSettingsDialog
                 open={isSettingsOpen}
                 setOpen={setIsSettingsOpen}

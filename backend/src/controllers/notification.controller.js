@@ -1,29 +1,49 @@
 const { Notification } = require('../models');
 
-exports.getMyNotifications = async (req, res) => {
+// 1. Get all notifications for the user
+exports.getNotifications = async (req, res) => {
   try {
-    const { page = 1, limit = 20 } = req.query;
-
     const notifications = await Notification.findAll({
       where: { userId: req.user.id },
-      order: [['createdAt', 'DESC']],
-      limit: Number(limit),
-      offset: (page - 1) * limit
+      order: [['createdAt', 'DESC']]
     });
-
     res.json(notifications);
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 };
 
+// 2. Mark a notification as read
 exports.markAsRead = async (req, res) => {
-  const { id } = req.params;
+  try {
+    const { id } = req.params;
+    const notification = await Notification.findByPk(id);
 
-  await Notification.update(
-    { isRead: true },
-    { where: { id, userId: req.user.id } }
-  );
+    if (!notification) {
+      return res.status(404).json({ message: 'Notification not found' });
+    }
 
-  res.json({ success: true });
+    if (notification.userId !== req.user.id) {
+      return res.status(403).json({ message: 'Unauthorized' });
+    }
+
+    notification.isRead = true;
+    await notification.save();
+
+    res.json(notification);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+};
+
+// 3. Get Unread Count (For the Header Bell)
+exports.getUnreadCount = async (req, res) => {
+  try {
+    const count = await Notification.count({
+      where: { userId: req.user.id, isRead: false }
+    });
+    res.json({ count });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
 };

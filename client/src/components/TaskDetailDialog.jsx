@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useRef } from 'react';
 import api from '../api/axios';
+import { io } from 'socket.io-client'; 
 import {
   Dialog,
   DialogSurface,
@@ -39,6 +40,7 @@ const useStyles = makeStyles({
 const TaskDetailDialog = ({ open, setOpen, taskId, onTaskUpdated }) => {
   const styles = useStyles();
   const fileInputRef = useRef(null); 
+  const commentsEndRef = useRef(null); 
 
   const [task, setTask] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -47,11 +49,44 @@ const TaskDetailDialog = ({ open, setOpen, taskId, onTaskUpdated }) => {
   const [uploading, setUploading] = useState(false);
   const [history, setHistory] = useState([]);
 
+  
+  const [socket, setSocket] = useState(null);
+
+  // 1. Initialize Socket Connection
+  useEffect(() => {
+    if (open && task?.projectId) {
+        const newSocket = io('http://localhost:5000');
+        setSocket(newSocket);
+        
+        // Join Project Room
+        newSocket.emit('join_project', task.projectId);
+
+        // Listen for new comments
+        newSocket.on('comment_added', (newCommentData) => {
+            // Only update if it's for THIS task
+            if (newCommentData.taskId === taskId) {
+                setTask(prev => ({
+                    ...prev,
+                    TaskComments: [...(prev.TaskComments || []), newCommentData]
+                }));
+            }
+        });
+
+        return () => newSocket.disconnect();
+    }
+  }, [open, task?.projectId, taskId]);
+
   useEffect(() => {
     if (open && taskId) {
       fetchTaskDetails();
     }
   }, [open, taskId]);
+
+  // Scroll to bottom when comments change
+  useEffect(() => {
+    commentsEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [task?.TaskComments]);
+
 
   const fetchHistory = async () => {
     try {
@@ -62,7 +97,6 @@ const TaskDetailDialog = ({ open, setOpen, taskId, onTaskUpdated }) => {
     }
   };
 
-  // Call it when tab changes
   useEffect(() => {
     if (activeTab === 'history' && taskId) {
       fetchHistory();
@@ -86,7 +120,6 @@ const TaskDetailDialog = ({ open, setOpen, taskId, onTaskUpdated }) => {
     try {
       await api.post(`/projects/tasks/${taskId}/comments`, { comment: newComment });
       setNewComment('');
-      fetchTaskDetails();
     } catch (err) {
       alert('Failed to post comment');
     }
@@ -156,15 +189,7 @@ const TaskDetailDialog = ({ open, setOpen, taskId, onTaskUpdated }) => {
                   {/* COMMENTS TAB */}
                   {activeTab === 'comments' && (
                     <div className={styles.section}>
-                      <div className={styles.commentBox}>
-                        <Textarea
-                          placeholder="Add a comment..."
-                          value={newComment}
-                          onChange={(e) => setNewComment(e.target.value)}
-                          style={{ flex: 1 }}
-                        />
-                        <Button icon={<SendRegular />} appearance="primary" onClick={handlePostComment}>Post</Button>
-                      </div>
+                      
                       <div className={styles.commentList}>
                         {task.TaskComments?.map(comment => (
                           <div key={comment.id} className={styles.comment}>
@@ -178,6 +203,17 @@ const TaskDetailDialog = ({ open, setOpen, taskId, onTaskUpdated }) => {
                             </div>
                           </div>
                         ))}
+                        <div ref={commentsEndRef} />
+                      </div>
+
+                      <div className={styles.commentBox}>
+                        <Textarea
+                          placeholder="Add a comment..."
+                          value={newComment}
+                          onChange={(e) => setNewComment(e.target.value)}
+                          style={{ flex: 1 }}
+                        />
+                        <Button icon={<SendRegular />} appearance="primary" onClick={handlePostComment}>Post</Button>
                       </div>
                     </div>
                   )}
@@ -221,7 +257,7 @@ const TaskDetailDialog = ({ open, setOpen, taskId, onTaskUpdated }) => {
                     </div>
                   )}
 
-                  {/*HISTORY TAB (ADDED) */}
+                  {/* HISTORY TAB */}
                   {activeTab === 'history' && (
                     <div className={styles.section}>
                       <div className={styles.commentList}>
