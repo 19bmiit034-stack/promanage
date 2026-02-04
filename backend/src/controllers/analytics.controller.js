@@ -1,4 +1,4 @@
-const { Task, Sprint } = require('../models');
+const { Task, Sprint, ProjectMember } = require('../models');
 const { Op } = require('sequelize');
 
 exports.getBurndownData = async (req, res) => {
@@ -11,11 +11,21 @@ exports.getBurndownData = async (req, res) => {
       return res.status(404).json({ message: 'Sprint not found' });
     }
 
+    const member = await ProjectMember.findOne({
+      where: { 
+        projectId: sprint.projectId, 
+        userId: req.user.id          
+      }
+    });
     // 2. Fetch All Tasks in Sprint
     const tasks = await Task.findAll({
       where: { sprintId }
     });
 
+    if (!member) {
+      return res.status(403).json({ message: 'Access denied. You are not a member of this project.' });
+    }
+    
     // 3. Calculate Total Scope (Sum of Story Points)
     const totalPoints = tasks.reduce((sum, task) => sum + (task.storyPoints || 1), 0);
 

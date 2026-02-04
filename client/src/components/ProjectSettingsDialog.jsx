@@ -17,31 +17,50 @@ import {
     Spinner,
     Badge,
     makeStyles,
-    Select //  Added Select for Role Dropdown
+    Select,
+    Link,
+    tokens 
 } from '@fluentui/react-components';
 import {
     PeopleRegular,
     CodeRegular,
     AddRegular,
     DeleteRegular,
-    SearchRegular
+    SearchRegular,
+    GlobeRegular
 } from '@fluentui/react-icons';
+
+import { Link as RouterLink } from 'react-router-dom';
 
 const useStyles = makeStyles({
     container: { minHeight: '350px' },
     list: { display: 'flex', flexDirection: 'column', gap: '10px', marginTop: '15px' },
     item: {
         display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-        padding: '10px', background: '#f9f9f9', borderRadius: '4px'
+        padding: '10px', 
+        backgroundColor: tokens.colorNeutralBackground2, 
+        borderRadius: '4px'
     },
     searchBox: { display: 'flex', gap: '10px', marginBottom: '10px' },
-    repoLink: { textDecoration: 'none', color: '#0078d4', fontWeight: '600' },
+    repoLink: { 
+        textDecoration: 'none', 
+        color: tokens.colorBrandForegroundLink, 
+        fontWeight: '600', 
+        cursor: 'pointer' 
+    },
     searchResultItem: {
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'space-between',
         padding: '8px',
-        borderBottom: '1px solid #eee'
+        borderBottom: `1px solid ${tokens.colorNeutralStroke2}` 
+    },
+    webhookBox: {
+        marginTop: '20px',
+        padding: '15px',
+        backgroundColor: tokens.colorBrandBackground2, 
+        border: `1px solid ${tokens.colorBrandStroke2}`, 
+        borderRadius: '4px'
     }
 });
 
@@ -56,7 +75,7 @@ const ProjectSettingsDialog = ({ open, setOpen, projectId }) => {
     // Search & Add States
     const [searchQuery, setSearchQuery] = useState('');
     const [searchResults, setSearchResults] = useState([]);
-    const [selectedRole, setSelectedRole] = useState('DEVELOPER'); //  Default Role State
+    const [selectedRole, setSelectedRole] = useState('DEVELOPER');
 
     // Repo States
     const [newRepoName, setNewRepoName] = useState('');
@@ -66,7 +85,6 @@ const ProjectSettingsDialog = ({ open, setOpen, projectId }) => {
         if (open) {
             fetchMembers();
             fetchRepos();
-            // Reset states on open
             setSearchResults([]);
             setSearchQuery('');
             setSelectedRole('DEVELOPER');
@@ -96,11 +114,8 @@ const ProjectSettingsDialog = ({ open, setOpen, projectId }) => {
         if (!searchQuery) return;
         try {
             const res = await api.get(`/auth/search?q=${searchQuery}`);
-            
-            //  LOGIC FIX: Filter out users who are ALREADY members
             const currentMemberIds = members.map(m => m.userId);
             const filteredUsers = res.data.filter(u => !currentMemberIds.includes(u.id));
-            
             setSearchResults(filteredUsers);
         } catch (err) {
             alert('Search failed');
@@ -109,15 +124,13 @@ const ProjectSettingsDialog = ({ open, setOpen, projectId }) => {
 
     const handleAddMember = async (userId) => {
         try {
-            //  Use the 'selectedRole' state when adding
             await api.post(`/projects/${projectId}/members`, { 
                 userId, 
                 role: selectedRole 
             });
-            
             setSearchQuery('');
             setSearchResults([]);
-            fetchMembers(); // Refresh the list
+            fetchMembers();
         } catch (err) {
             alert(err.response?.data?.message || 'Failed to add member');
         }
@@ -182,9 +195,14 @@ const ProjectSettingsDialog = ({ open, setOpen, projectId }) => {
                                     <Button onClick={handleSearchUser}>Search</Button>
                                 </div>
 
-                                {/*  IMPROVED SEARCH RESULTS */}
+                                {/* SEARCH RESULTS */}
                                 {searchResults.length > 0 && (
-                                    <div style={{ border: '1px solid #ddd', padding: '10px', marginBottom: '10px', borderRadius: '4px' }}>
+                                    <div style={{ 
+                                        border: `1px solid ${tokens.colorNeutralStroke1}`, 
+                                        padding: '10px', 
+                                        marginBottom: '10px', 
+                                        borderRadius: '4px' 
+                                    }}>
                                         <Text weight="semibold" style={{ marginBottom: '10px', display: 'block' }}>
                                             Select User & Role:
                                         </Text>
@@ -197,7 +215,6 @@ const ProjectSettingsDialog = ({ open, setOpen, projectId }) => {
                                                     avatar={{ color: 'colorful' }}
                                                 />
                                                 <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
-                                                    {/* ROLE SELECTOR */}
                                                     <Select 
                                                         value={selectedRole}
                                                         onChange={(e, data) => setSelectedRole(data.value)}
@@ -225,7 +242,7 @@ const ProjectSettingsDialog = ({ open, setOpen, projectId }) => {
                                         <div key={m.userId} className={styles.item}>
                                             <Persona
                                                 name={m.User?.name}
-                                                secondaryText={m.role.replace('_', ' ')} // Format role nicely
+                                                secondaryText={m.role.replace('_', ' ')}
                                                 avatar={{ color: 'colorful' }}
                                             />
                                             {m.role !== 'PROJECT_MANAGER' && (
@@ -247,7 +264,37 @@ const ProjectSettingsDialog = ({ open, setOpen, projectId }) => {
                         {/* --- REPOSITORIES TAB --- */}
                         {activeTab === 'repos' && (
                             <div style={{ marginTop: '20px' }}>
-                                <div className={styles.searchBox}>
+                                
+                                {/* 1. Webhook Instructions */}
+                                <div className={styles.webhookBox}>
+                                    <div style={{display:'flex', gap:'10px', alignItems:'center', marginBottom:'5px'}}>
+                                        {/* Fixed Icon Color */}
+                                        <GlobeRegular style={{color: tokens.colorBrandForeground1}}/>
+                                        <Text weight="semibold">Enable Auto-Updates (Webhooks)</Text>
+                                    </div>
+                                    <Text size={200}>
+                                        Add this URL to your GitHub Repository settings (Settings &gt; Webhooks &gt; Add webhook). 
+                                        Select content type <b>application/json</b>.
+                                    </Text>
+                                    <div style={{
+                                        marginTop:'10px', 
+                                        padding:'8px', 
+                                        // Fixed Background and Border
+                                        backgroundColor: tokens.colorNeutralBackground1, 
+                                        border: `1px dashed ${tokens.colorNeutralStroke2}`, 
+                                        borderRadius:'4px',
+                                        fontFamily:'monospace',
+                                        fontSize:'12px',
+                                        wordBreak:'break-all'
+                                    }}>
+                                        http://localhost:5000/api/webhooks/github
+                                    </div>
+                                    <Text size={100} style={{color: tokens.colorNeutralForeground3, marginTop:'5px', display:'block'}}>
+                                        (Note: For local development, use <b>ngrok</b> to make this URL public.)
+                                    </Text>
+                                </div>
+
+                                <div className={styles.searchBox} style={{marginTop:'20px'}}>
                                     <Input
                                         placeholder="Repo Name (e.g. Backend)"
                                         value={newRepoName}
@@ -268,10 +315,22 @@ const ProjectSettingsDialog = ({ open, setOpen, projectId }) => {
                                             <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
                                                 <CodeRegular />
                                                 <div>
-                                                    <div style={{ fontWeight: '600' }}>{repo.name}</div>
-                                                    <a href={repo.repoUrl} target="_blank" rel="noreferrer" className={styles.repoLink}>
-                                                        {repo.repoUrl}
-                                                    </a>
+                                                    <RouterLink 
+                                                        to={`/projects/${projectId}/repos/${repo.id}`}
+                                                        className={styles.repoLink}
+                                                    >
+                                                        {repo.name}
+                                                    </RouterLink>
+                                                    <div style={{ fontSize: '11px' }}>
+                                                        <a 
+                                                            href={repo.repoUrl} 
+                                                            target="_blank" 
+                                                            rel="noreferrer" 
+                                                            style={{color: tokens.colorNeutralForeground3, textDecoration:'none'}}
+                                                        >
+                                                            {repo.repoUrl}
+                                                        </a>
+                                                    </div>
                                                 </div>
                                             </div>
                                             <Button
@@ -281,7 +340,7 @@ const ProjectSettingsDialog = ({ open, setOpen, projectId }) => {
                                             />
                                         </div>
                                     ))}
-                                    {repos.length === 0 && <Text style={{ color: '#999' }}>No repositories linked.</Text>}
+                                    {repos.length === 0 && <Text style={{ color: tokens.colorNeutralForeground3 }}>No repositories linked.</Text>}
                                 </div>
                             </div>
                         )}

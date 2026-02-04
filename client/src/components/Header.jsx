@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { io } from 'socket.io-client'; // 🟢 Import Socket
+import { io } from 'socket.io-client';
 import api from '../api/axios';
 import { 
   makeStyles, 
@@ -12,14 +12,17 @@ import {
   MenuList,
   MenuItem,
   MenuPopover,
-  Badge // FluentUI Badge
+  Badge,
+  tokens,
+  mergeClasses 
 } from '@fluentui/react-components';
 import { 
   PersonRegular, 
   SignOutRegular, 
-  AlertRegular // 🟢 Bell Icon
+  AlertRegular
 } from '@fluentui/react-icons';
 import { useAuth } from '../context/AuthContext';
+import { useTheme } from '../context/ThemeContext'; 
 
 const useStyles = makeStyles({
   container: {
@@ -27,22 +30,35 @@ const useStyles = makeStyles({
     justifyContent: 'space-between',
     alignItems: 'center',
     height: '48px',
-    backgroundColor: '#0078d4', 
-    color: 'white',
     padding: '0 20px',
+    transition: 'background-color 0.3s ease, color 0.3s ease'
   },
+
+  lightTheme: {
+    backgroundColor: tokens.colorBrandBackground, // Blue (#0078d4)
+    color: tokens.colorNeutralForegroundOnBrand, 
+    borderBottom: 'none'
+  },
+
+  darkTheme: {
+    backgroundColor: tokens.colorNeutralBackground1,
+    color: tokens.colorNeutralForeground1, 
+    borderBottom: `1px solid ${tokens.colorNeutralStroke1}`
+  },
+
   logoArea: {
     display: 'flex',
     alignItems: 'center',
     gap: '10px',
     cursor: 'pointer'
   },
-  rightArea: { // 🟢 Container for Bell + User
+  rightArea: {
     display: 'flex',
     alignItems: 'center',
     gap: '15px',
   },
-  whiteText: { color: 'white' },
+  
+  // Icon Wrapper
   notificationWrapper: {
     position: 'relative',
     display: 'flex',
@@ -55,14 +71,15 @@ const Header = () => {
   const styles = useStyles();
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const { currentThemeName } = useTheme(); 
   
   const [unreadCount, setUnreadCount] = useState(0);
 
-  // 🟢 SOCKET LISTENER FOR BELL
+  const isDarkMode = currentThemeName === 'dark' || currentThemeName === 'teamsDark';
+
   useEffect(() => {
     if (!user) return;
 
-    // 1. Fetch Initial Count
     const fetchUnread = async () => {
       try {
         const res = await api.get('/notifications/unread-count');
@@ -73,13 +90,10 @@ const Header = () => {
     };
     fetchUnread();
 
-    // 2. Connect Socket
     const socket = io('http://localhost:5000');
     socket.emit('join_user', user.id);
 
-    // 3. Listen for Alerts
     socket.on('notification_received', (data) => {
-      console.log("Header received alert:", data);
       setUnreadCount(prev => prev + 1);
     });
 
@@ -92,18 +106,41 @@ const Header = () => {
   };
 
   return (
-    <div className={styles.container}>
-      {/* Logo */}
+    <div 
+      className={mergeClasses(
+        styles.container, 
+        isDarkMode ? styles.darkTheme : styles.lightTheme
+      )}
+    >
+      {/* Logo Area */}
       <div className={styles.logoArea} onClick={() => navigate('/')}>
-        <Title3 className={styles.whiteText}>ProManage</Title3>
-        <Text className={styles.whiteText}>| Azure Clone</Text>
+        <Title3 
+          style={{ 
+            color: isDarkMode ? tokens.colorBrandForeground1 : 'white' 
+          }}
+        >
+          ProManage
+        </Title3>
+        <Text 
+          style={{ 
+             color: isDarkMode ? tokens.colorNeutralForeground2 : 'white',
+             opacity: isDarkMode ? 1 : 0.8
+          }}
+        >
+          | Azure Clone
+        </Text>
       </div>
 
       <div className={styles.rightArea}>
         
-        {/* 🟢 Notification Bell */}
+        {/* Notification Bell */}
         <div className={styles.notificationWrapper} onClick={() => navigate('/notifications')}>
-          <AlertRegular style={{ fontSize: '24px', color: 'white' }} />
+          <AlertRegular 
+            style={{ 
+              fontSize: '24px',
+              color: 'inherit' 
+            }} 
+          />
           {unreadCount > 0 && (
             <Badge 
               appearance="filled" 
@@ -120,7 +157,7 @@ const Header = () => {
         <Menu>
           <MenuTrigger disableButtonEnhancement>
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer' }}>
-              <Text className={styles.whiteText}>{user?.name}</Text>
+              <Text style={{ color: 'inherit', fontWeight: 600 }}>{user?.name}</Text>
               <Avatar name={user?.name} color="colorful" />
             </div>
           </MenuTrigger>

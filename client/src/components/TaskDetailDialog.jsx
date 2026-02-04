@@ -18,13 +18,20 @@ import {
   Spinner,
   Persona,
   Caption1,
-  Link
+  Link,
+  tokens // <--- Import tokens
 } from '@fluentui/react-components';
 import { AttachRegular, SendRegular, DeleteRegular, ArrowDownloadRegular } from '@fluentui/react-icons';
 
 const useStyles = makeStyles({
   container: { display: 'flex', flexDirection: 'column', gap: '20px', minHeight: '400px' },
-  headerMeta: { display: 'flex', gap: '20px', color: '#666', fontSize: '12px' },
+  headerMeta: { 
+    display: 'flex', 
+    gap: '20px', 
+    // color: '#666', // <--- REMOVE
+    color: tokens.colorNeutralForeground3, // <--- ADD
+    fontSize: '12px' 
+  },
   section: { marginTop: '20px' },
   commentList: { display: 'flex', flexDirection: 'column', gap: '15px', marginTop: '10px', maxHeight: '200px', overflowY: 'auto' },
   comment: { display: 'flex', gap: '10px', alignItems: 'flex-start' },
@@ -32,12 +39,46 @@ const useStyles = makeStyles({
   attachmentList: { display: 'flex', flexDirection: 'column', gap: '10px', marginTop: '10px' },
   attachmentItem: {
     display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-    padding: '8px', border: '1px solid #eee', borderRadius: '4px'
+    padding: '8px', 
+    // border: '1px solid #eee', // <--- REMOVE
+    border: `1px solid ${tokens.colorNeutralStroke1}`, // <--- ADD
+    borderRadius: '4px'
   },
-  uploadBtn: { marginTop: '10px' }
+  uploadBtn: { marginTop: '10px' },
+  
+  // New Utility Classes for dynamic styling
+  descriptionBox: {
+    marginTop: '5px', 
+    padding: '10px', 
+    backgroundColor: tokens.colorNeutralBackground2, // <--- Adaptive grey
+    borderRadius: '4px',
+    color: tokens.colorNeutralForeground1
+  },
+  statusBadge: {
+    fontSize: '12px', 
+    padding: '2px 8px', 
+    borderRadius: '4px', 
+    backgroundColor: tokens.colorNeutralBackground3, // <--- Adaptive badge bg
+    color: tokens.colorNeutralForeground1
+  },
+  readOnlyBadge: {
+    fontSize: '10px', 
+    color: tokens.colorPaletteRedForeground1, 
+    border: `1px solid ${tokens.colorPaletteRedForeground1}`, 
+    padding: '2px'
+  },
+  fileIcon: {
+    width: '30px', 
+    height: '30px', 
+    backgroundColor: tokens.colorNeutralBackground3, // <--- Adaptive icon bg
+    display: 'flex', 
+    alignItems: 'center', 
+    justifyContent: 'center', 
+    borderRadius: '4px'
+  }
 });
 
-const TaskDetailDialog = ({ open, setOpen, taskId, onTaskUpdated }) => {
+const TaskDetailDialog = ({ open, setOpen, taskId, onTaskUpdated, userRole }) => {
   const styles = useStyles();
   const fileInputRef = useRef(null); 
   const commentsEndRef = useRef(null); 
@@ -48,22 +89,17 @@ const TaskDetailDialog = ({ open, setOpen, taskId, onTaskUpdated }) => {
   const [activeTab, setActiveTab] = useState('comments');
   const [uploading, setUploading] = useState(false);
   const [history, setHistory] = useState([]);
-
   
   const [socket, setSocket] = useState(null);
+  
+  const isViewer = userRole === 'VIEWER';
 
-  // 1. Initialize Socket Connection
   useEffect(() => {
     if (open && task?.projectId) {
         const newSocket = io('http://localhost:5000');
         setSocket(newSocket);
-        
-        // Join Project Room
         newSocket.emit('join_project', task.projectId);
-
-        // Listen for new comments
         newSocket.on('comment_added', (newCommentData) => {
-            // Only update if it's for THIS task
             if (newCommentData.taskId === taskId) {
                 setTask(prev => ({
                     ...prev,
@@ -71,7 +107,6 @@ const TaskDetailDialog = ({ open, setOpen, taskId, onTaskUpdated }) => {
                 }));
             }
         });
-
         return () => newSocket.disconnect();
     }
   }, [open, task?.projectId, taskId]);
@@ -82,11 +117,9 @@ const TaskDetailDialog = ({ open, setOpen, taskId, onTaskUpdated }) => {
     }
   }, [open, taskId]);
 
-  // Scroll to bottom when comments change
   useEffect(() => {
     commentsEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [task?.TaskComments]);
-
 
   const fetchHistory = async () => {
     try {
@@ -128,10 +161,8 @@ const TaskDetailDialog = ({ open, setOpen, taskId, onTaskUpdated }) => {
   const handleFileUpload = async (e) => {
     const file = e.target.files[0];
     if (!file) return;
-
     const formData = new FormData();
     formData.append('file', file);
-
     setUploading(true);
     try {
       await api.post(`/projects/tasks/${taskId}/attachments`, formData, {
@@ -155,9 +186,11 @@ const TaskDetailDialog = ({ open, setOpen, taskId, onTaskUpdated }) => {
             {task ? (
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                 {task.title}
-                <span style={{ fontSize: '12px', padding: '2px 8px', borderRadius: '4px', background: '#eee' }}>
+                <span className={styles.statusBadge}>
                   {task.status}
                 </span>
+                {/* Read-Only Badge */}
+                {isViewer && <span className={styles.readOnlyBadge}>READ ONLY</span>}
               </div>
             ) : 'Loading Task...'}
           </DialogTitle>
@@ -174,7 +207,7 @@ const TaskDetailDialog = ({ open, setOpen, taskId, onTaskUpdated }) => {
 
                 <div>
                   <Text weight="semibold">Description</Text>
-                  <div style={{ marginTop: '5px', padding: '10px', background: '#f9f9f9', borderRadius: '4px' }}>
+                  <div className={styles.descriptionBox}>
                     {task.description || "No description provided."}
                   </div>
                 </div>
@@ -189,7 +222,6 @@ const TaskDetailDialog = ({ open, setOpen, taskId, onTaskUpdated }) => {
                   {/* COMMENTS TAB */}
                   {activeTab === 'comments' && (
                     <div className={styles.section}>
-                      
                       <div className={styles.commentList}>
                         {task.TaskComments?.map(comment => (
                           <div key={comment.id} className={styles.comment}>
@@ -206,42 +238,43 @@ const TaskDetailDialog = ({ open, setOpen, taskId, onTaskUpdated }) => {
                         <div ref={commentsEndRef} />
                       </div>
 
-                      <div className={styles.commentBox}>
-                        <Textarea
-                          placeholder="Add a comment..."
-                          value={newComment}
-                          onChange={(e) => setNewComment(e.target.value)}
-                          style={{ flex: 1 }}
-                        />
-                        <Button icon={<SendRegular />} appearance="primary" onClick={handlePostComment}>Post</Button>
-                      </div>
+                      {/* Hide Input for Viewers */}
+                      {!isViewer ? (
+                        <div className={styles.commentBox}>
+                          <Textarea
+                            placeholder="Add a comment..."
+                            value={newComment}
+                            onChange={(e) => setNewComment(e.target.value)}
+                            style={{ flex: 1 }}
+                          />
+                          <Button icon={<SendRegular />} appearance="primary" onClick={handlePostComment}>Post</Button>
+                        </div>
+                      ) : (
+                        <Text style={{color: tokens.colorNeutralForegroundDisabled, marginTop: '10px', display:'block', textAlign:'center'}}>
+                            You are in Read-Only mode.
+                        </Text>
+                      )}
                     </div>
                   )}
 
                   {/* ATTACHMENTS TAB */}
                   {activeTab === 'attachments' && (
                     <div className={styles.section}>
-                      <input
-                        type="file"
-                        ref={fileInputRef}
-                        style={{ display: 'none' }}
-                        onChange={handleFileUpload}
-                      />
-                      <Button
-                        icon={<AttachRegular />}
-                        onClick={() => fileInputRef.current.click()}
-                        disabled={uploading}
-                      >
-                        {uploading ? 'Uploading...' : 'Upload File'}
-                      </Button>
+                      {/* Hide Upload for Viewers */}
+                      {!isViewer && (
+                        <>
+                          <input type="file" ref={fileInputRef} style={{ display: 'none' }} onChange={handleFileUpload} />
+                          <Button icon={<AttachRegular />} onClick={() => fileInputRef.current.click()} disabled={uploading}>
+                            {uploading ? 'Uploading...' : 'Upload File'}
+                          </Button>
+                        </>
+                      )}
 
                       <div className={styles.attachmentList}>
                         {task.TaskAttachments?.map(file => (
                           <div key={file.id} className={styles.attachmentItem}>
                             <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
-                              <div style={{ width: '30px', height: '30px', background: '#eee', display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: '4px' }}>
-                                📄
-                              </div>
+                              <div className={styles.fileIcon}>📄</div>
                               <div>
                                 <Link href={`http://localhost:5000/${file.fileUrl}`} target="_blank" style={{ display: 'block', fontWeight: '600' }}>
                                   {file.fileUrl.split('-').pop()} 
@@ -252,7 +285,6 @@ const TaskDetailDialog = ({ open, setOpen, taskId, onTaskUpdated }) => {
                             <Button icon={<ArrowDownloadRegular />} appearance="subtle" onClick={() => window.open(`http://localhost:5000/${file.fileUrl}`, '_blank')} />
                           </div>
                         ))}
-                        {task.TaskAttachments?.length === 0 && <Text style={{ color: '#999' }}>No files attached.</Text>}
                       </div>
                     </div>
                   )}
@@ -267,13 +299,12 @@ const TaskDetailDialog = ({ open, setOpen, taskId, onTaskUpdated }) => {
                              <div>
                                <div style={{ display: 'flex', gap: '5px' }}>
                                  <Text weight="semibold">{log.User?.name}</Text>
-                                 <Text style={{ color: '#666' }}>{log.message}</Text>
+                                 <Text style={{ color: tokens.colorNeutralForeground3 }}>{log.message}</Text>
                                </div>
                                <Caption1>{new Date(log.createdAt).toLocaleString()}</Caption1>
                              </div>
                           </div>
                         ))}
-                        {history.length === 0 && <Text style={{color:'#999'}}>No activity yet.</Text>}
                       </div>
                     </div>
                   )}

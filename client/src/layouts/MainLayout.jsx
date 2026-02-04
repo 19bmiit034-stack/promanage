@@ -2,7 +2,7 @@ import React from 'react';
 import { Outlet } from 'react-router-dom';
 import Sidebar from '../components/Sidebar';
 import Header from '../components/Header';
-import { makeStyles } from '@fluentui/react-components';
+import { makeStyles, tokens } from '@fluentui/react-components';
 
 const useStyles = makeStyles({
   root: {
@@ -10,20 +10,22 @@ const useStyles = makeStyles({
     flexDirection: 'column',
     height: '100vh',
     width: '100vw',
-    overflow: 'hidden', 
+    overflow: 'hidden',
+    backgroundColor: tokens.colorNeutralBackground1,
   },
   contentWrapper: {
     display: 'flex',
-    flex: 1, 
+    flex: 1,
     overflow: 'hidden',
   },
   mainContent: {
     flex: 1,
     padding: '20px',
-    overflow: 'hidden', 
-    backgroundColor: '#ffffff',
-    display: 'flex',    
-    flexDirection: 'column' 
+    overflow: 'hidden',
+    backgroundColor: tokens.colorNeutralBackground1, 
+    color: tokens.colorNeutralForeground1, 
+    display: 'flex',
+    flexDirection: 'column'
   }
 });
 
@@ -34,7 +36,7 @@ const MainLayout = () => {
     <div className={styles.root}>
       {/* Top Header */}
       <Header />
-      
+
       <div className={styles.contentWrapper}>
         {/* Left Sidebar */}
         <Sidebar />

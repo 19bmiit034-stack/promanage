@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { useAuth } from '../../context/AuthContext'; // <--- UPDATED IMPORT
+import { useAuth } from '../../context/AuthContext';
 import {
   Card,
   Input,
@@ -11,6 +11,7 @@ import {
   shorthands,
   Text,
   Spinner,
+  tokens 
 } from '@fluentui/react-components';
 import { PersonRegular, LockClosedRegular } from '@fluentui/react-icons';
 
@@ -20,7 +21,7 @@ const useStyles = makeStyles({
     justifyContent: 'center',
     alignItems: 'center',
     height: '100vh',
-    backgroundColor: '#f0f2f5',
+    backgroundColor: tokens.colorNeutralBackground2, 
   },
   card: {
     width: '400px',
@@ -28,9 +29,11 @@ const useStyles = makeStyles({
     display: 'flex',
     flexDirection: 'column',
     gap: '20px',
+    backgroundColor: tokens.colorNeutralBackground1, 
+    boxShadow: tokens.shadow16, 
   },
   logo: {
-    color: '#0078d4',
+    color: tokens.colorBrandForeground1, 
     marginBottom: '10px',
     textAlign: 'center',
   },
@@ -40,7 +43,7 @@ const useStyles = makeStyles({
     gap: '5px',
   },
   error: {
-    color: '#d13438',
+    color: tokens.colorPaletteRedForeground1, 
     textAlign: 'center',
   }
 });
@@ -51,7 +54,6 @@ const Login = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
 
-  // Using Context Hook
   const { login, loading, error } = useAuth();
 
   const handleLogin = async (e) => {
@@ -67,7 +69,7 @@ const Login = () => {
       <Card className={styles.card}>
         <div className={styles.logo}>
           <Title3>ProManage</Title3>
-          <div><Text size={200}>Enterprise Project Management</Text></div>
+          <div><Text size={200} style={{ color: tokens.colorNeutralForeground3 }}>Enterprise Project Management</Text></div>
         </div>
 
         <form onSubmit={handleLogin} style={{ display: 'flex', flexDirection: 'column', gap: '15px' }}>
@@ -110,7 +112,18 @@ const Login = () => {
           </Button>
 
           <div style={{ textAlign: 'center', marginTop: '15px' }}>
-            <Text>Don't have an account? <Link to="/register" style={{ color: '#0078d4', textDecoration: 'none' }}>Sign Up</Link></Text>
+            <Text>Don't have an account?{' '}
+              <Link 
+                to="/register" 
+                style={{ 
+                  color: tokens.colorBrandForegroundLink, 
+                  textDecoration: 'none',
+                  fontWeight: '600'
+                }}
+              >
+                Sign Up
+              </Link>
+            </Text>
           </div>
         </form>
       </Card>

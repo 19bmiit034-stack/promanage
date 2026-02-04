@@ -10,16 +10,15 @@ import {
     Button,
     Input,
     Textarea,
-    Select, // Kept for Priority/Assignee
+    Select, 
     Label,
     makeStyles,
     Spinner,
-    Dropdown, // 🟢 NEW: Rich Dropdown
-    Option,   // 🟢 NEW: Option component
+    Dropdown, 
+    Option,   
     shorthands
 } from '@fluentui/react-components';
 
-// 🟢 NEW: Import Icons
 import { 
     BookOpenRegular, 
     BugRegular, 
@@ -53,7 +52,6 @@ const CreateTaskDialog = ({ open, setOpen, projectId, onTaskCreated, activeSprin
     const [priority, setPriority] = useState('MEDIUM');
     const [assigneeId, setAssigneeId] = useState('');
     
-    // 🟢 Work Item Type State
     const [type, setType] = useState('STORY'); 
     const [storyPoints, setStoryPoints] = useState(1);
     
@@ -115,7 +113,6 @@ const CreateTaskDialog = ({ open, setOpen, projectId, onTaskCreated, activeSprin
         }
     };
 
-    // Helper to get display text for the Dropdown input
     const getTypeLabel = (t) => {
         switch(t) {
             case 'STORY': return 'User Story';
@@ -144,7 +141,7 @@ const CreateTaskDialog = ({ open, setOpen, projectId, onTaskCreated, activeSprin
                             />
                         </div>
 
-                        {/* 🟢 NEW ROW: Rich Dropdown & Story Points */}
+                        {/* NEW ROW: Rich Dropdown & Story Points */}
                         <div className={styles.row}>
                             <div style={{flex: 1}}>
                                 <Label>Work Item Type</Label>

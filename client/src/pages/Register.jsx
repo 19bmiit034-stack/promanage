@@ -9,7 +9,8 @@ import {
   Text,
   Title3,
   Label,
-  Spinner
+  Spinner,
+  tokens 
 } from '@fluentui/react-components';
 
 const useStyles = makeStyles({
@@ -18,16 +19,33 @@ const useStyles = makeStyles({
     display: 'flex',
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#f0f2f5'
+    backgroundColor: tokens.colorNeutralBackground2 
   },
   card: {
     width: '400px',
     padding: '40px',
     display: 'flex',
     flexDirection: 'column',
-    gap: '20px'
+    gap: '20px',
+    backgroundColor: tokens.colorNeutralBackground1, 
+    boxShadow: tokens.shadow16 
   },
-  field: { display: 'flex', flexDirection: 'column', gap: '5px' }
+  field: { display: 'flex', flexDirection: 'column', gap: '5px' },
+  subtitle: {
+    display: 'block', 
+    color: tokens.colorNeutralForeground3, 
+    marginTop: '5px',
+    textAlign: 'center' 
+  },
+  error: {
+    color: tokens.colorPaletteRedForeground1,
+    textAlign: 'center'
+  },
+  link: {
+    color: tokens.colorBrandForegroundLink, 
+    textDecoration: 'none',
+    fontWeight: '600'
+  }
 });
 
 const Register = () => {
@@ -44,13 +62,11 @@ const Register = () => {
     setError('');
     
     try {
-      // Call the new Public Signup route
       const res = await api.post('/auth/signup', formData);
       
-      // Save token and redirect
       localStorage.setItem('token', res.data.token);
       localStorage.setItem('user', JSON.stringify(res.data.user));
-      navigate('/dashboard');
+      navigate('/dashboard'); 
     } catch (err) {
       setError(err.response?.data?.message || 'Registration failed');
     } finally {
@@ -63,12 +79,12 @@ const Register = () => {
       <Card className={styles.card}>
         <div style={{ textAlign: 'center' }}>
           <Title3>Create Account</Title3>
-          <Text style={{ display: 'block', color: '#666', marginTop: '5px' }}>
+          <Text className={styles.subtitle}>
             Join ProManage today
           </Text>
         </div>
 
-        {error && <div style={{ color: 'red', textAlign: 'center' }}>{error}</div>}
+        {error && <div className={styles.error}>{error}</div>}
 
         <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '15px' }}>
           <div className={styles.field}>
@@ -104,7 +120,7 @@ const Register = () => {
         </form>
 
         <div style={{ textAlign: 'center', marginTop: '10px' }}>
-          <Text>Already have an account? <Link to="/login">Login</Link></Text>
+          <Text>Already have an account? <Link to="/login" className={styles.link}>Login</Link></Text>
         </div>
       </Card>
     </div>
