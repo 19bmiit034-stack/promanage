@@ -1,13 +1,14 @@
-const { Repository, ProjectMember, ActivityLog } = require('../models');
-const axios = require('axios'); 
+const { Repository, ProjectMember, ActivityLog, User } = require('../models');
+const axios = require('axios');
 const { Op } = require('sequelize');
+const { processCommitMessage } = require('../utils/commitLinker');
 
 // Helper: Get GitHub Headers
 const getGithubHeaders = () => ({
-  headers: {
-    'Authorization': `token ${process.env.GITHUB_ACCESS_TOKEN}`,
-    'Accept': 'application/vnd.github.v3+json'
-  }
+    headers: {
+        'Authorization': `token ${process.env.GITHUB_ACCESS_TOKEN}`,
+        'Accept': 'application/vnd.github.v3+json'
+    }
 });
 
 // Helper: Extract Owner/Repo from URL
@@ -31,7 +32,7 @@ exports.getBranches = async (req, res) => {
 
         const { owner, repo } = parseRepoUrl(repository.repoUrl);
         const apiUrl = `https://api.github.com/repos/${owner}/${repo}/branches`;
-        
+
         const response = await axios.get(apiUrl, getGithubHeaders());
         const branches = response.data.map(b => b.name);
         res.json(branches);
@@ -51,19 +52,19 @@ exports.getBranches = async (req, res) => {
 exports.getRepoContents = async (req, res) => {
     try {
         const { repoId } = req.params;
-        const { path = '', ref = 'main' } = req.query; 
+        const { path = '', ref = 'main' } = req.query;
 
         const repository = await Repository.findByPk(repoId);
         if (!repository) return res.status(404).json({ message: 'Repository not found' });
 
         const { owner, repo } = parseRepoUrl(repository.repoUrl);
-        
+
         // If ref is undefined or empty (because no branches exist), don't pass it
         const queryParams = ref && ref !== 'undefined' ? `?ref=${ref}` : '';
         const apiUrl = `https://api.github.com/repos/${owner}/${repo}/contents/${path}${queryParams}`;
-        
+
         const response = await axios.get(apiUrl, getGithubHeaders());
-        
+
         const sortedData = response.data.sort((a, b) => {
             if (a.type === b.type) return a.name.localeCompare(b.name);
             return a.type === 'dir' ? -1 : 1;
@@ -96,7 +97,7 @@ exports.getFileContent = async (req, res) => {
         const { owner, repo } = parseRepoUrl(repository.repoUrl);
         // Add ?ref=branchName
         const apiUrl = `https://api.github.com/repos/${owner}/${repo}/contents/${path}?ref=${ref}`;
-        
+
         const response = await axios.get(apiUrl, getGithubHeaders());
 
         if (response.data.content) {
@@ -124,7 +125,7 @@ exports.getRepoCommits = async (req, res) => {
         const { owner, repo } = parseRepoUrl(repository.repoUrl);
         // Add ?sha=branchName
         const apiUrl = `https://api.github.com/repos/${owner}/${repo}/commits?sha=${sha}`;
-        
+
         const response = await axios.get(apiUrl, getGithubHeaders());
 
         const commits = response.data.map(c => ({
@@ -145,89 +146,89 @@ exports.getRepoCommits = async (req, res) => {
  * LINK A REPOSITORY (PM ONLY)
  */
 exports.addRepository = async (req, res) => {
-  try {
-    const { projectId } = req.params;
-    const { name, repoUrl } = req.body;
+    try {
+        const { projectId } = req.params;
+        const { name, repoUrl } = req.body;
 
-    const member = await ProjectMember.findOne({
-      where: { projectId, userId: req.user.id, role: 'PROJECT_MANAGER' }
-    });
+        const member = await ProjectMember.findOne({
+            where: { projectId, userId: req.user.id, role: 'PROJECT_MANAGER' }
+        });
 
-    if (!member && req.user.role !== 'ADMIN') {
-      return res.status(403).json({ message: 'Only Project Managers can link repositories' });
+        if (!member && req.user.role !== 'ADMIN') {
+            return res.status(403).json({ message: 'Only Project Managers can link repositories' });
+        }
+
+        const repo = await Repository.create({ projectId, name, repoUrl });
+
+        await ActivityLog.create({
+            projectId,
+            userId: req.user.id,
+            action: 'REPO_LINKED',
+            message: `Linked code repository: ${name}`
+        });
+
+        res.status(201).json(repo);
+    } catch (err) {
+        res.status(500).json({ error: err.message });
     }
-
-    const repo = await Repository.create({ projectId, name, repoUrl });
-
-    await ActivityLog.create({
-      projectId,
-      userId: req.user.id,
-      action: 'REPO_LINKED',
-      message: `Linked code repository: ${name}`
-    });
-
-    res.status(201).json(repo);
-  } catch (err) {
-    res.status(500).json({ error: err.message });
-  }
 };
 
 /**
  * GET LINKED REPOSITORIES (ANY MEMBER)
  */
 exports.getRepositories = async (req, res) => {
-  try {
-    const { projectId } = req.params;
+    try {
+        const { projectId } = req.params;
 
-    const member = await ProjectMember.findOne({
-      where: { projectId, userId: req.user.id }
-    });
+        const member = await ProjectMember.findOne({
+            where: { projectId, userId: req.user.id }
+        });
 
-    if (!member) {
-      return res.status(403).json({ message: 'You are not a member of this project' });
+        if (!member) {
+            return res.status(403).json({ message: 'You are not a member of this project' });
+        }
+
+        const repos = await Repository.findAll({
+            where: { projectId },
+            order: [['createdAt', 'DESC']]
+        });
+
+        res.json(repos);
+    } catch (err) {
+        res.status(500).json({ error: err.message });
     }
-
-    const repos = await Repository.findAll({
-      where: { projectId },
-      order: [['createdAt', 'DESC']]
-    });
-
-    res.json(repos);
-  } catch (err) {
-    res.status(500).json({ error: err.message });
-  }
 };
 
 /**
  * UNLINK REPOSITORY (PM ONLY)
  */
 exports.removeRepository = async (req, res) => {
-  try {
-    const { repoId } = req.params;
-    const repo = await Repository.findByPk(repoId);
-    if (!repo) return res.status(404).json({ message: 'Repository not found' });
+    try {
+        const { repoId } = req.params;
+        const repo = await Repository.findByPk(repoId);
+        if (!repo) return res.status(404).json({ message: 'Repository not found' });
 
-    const member = await ProjectMember.findOne({
-      where: { projectId: repo.projectId, userId: req.user.id, role: 'PROJECT_MANAGER' }
-    });
+        const member = await ProjectMember.findOne({
+            where: { projectId: repo.projectId, userId: req.user.id, role: 'PROJECT_MANAGER' }
+        });
 
-    if (!member && req.user.role !== 'ADMIN') {
-      return res.status(403).json({ message: 'Only PM can unlink repositories' });
+        if (!member && req.user.role !== 'ADMIN') {
+            return res.status(403).json({ message: 'Only PM can unlink repositories' });
+        }
+
+        await repo.destroy();
+
+        await ActivityLog.create({
+            projectId: repo.projectId,
+            userId: req.user.id,
+            action: 'REPO_UNLINKED',
+            message: `Unlinked repository: ${repo.name}`
+        });
+
+        res.json({ message: 'Repository unlinked successfully' });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
     }
-
-    await repo.destroy();
-
-    await ActivityLog.create({
-      projectId: repo.projectId,
-      userId: req.user.id,
-      action: 'REPO_UNLINKED',
-      message: `Unlinked repository: ${repo.name}`
-    });
-
-    res.json({ message: 'Repository unlinked successfully' });
-  } catch (err) {
-    res.status(500).json({ error: err.message });
-  }
 };
 
 /**
@@ -236,6 +237,7 @@ exports.removeRepository = async (req, res) => {
  */
 exports.handleWebhook = async (req, res) => {
     try {
+        const io = req.app.get('io');
         const event = req.headers['x-github-event'];
         const payload = req.body;
 
@@ -247,25 +249,23 @@ exports.handleWebhook = async (req, res) => {
             const repoUrl = payload.repository.html_url; // e.g. https://github.com/user/repo
             const branchRef = payload.ref; // e.g. refs/heads/main
             const branchName = branchRef.replace('refs/heads/', '');
+            const commits = payload.commits; // Array of commits in this push
 
             // Find the repository in our DB
-            // We search for the URL. Note: DB might have .git suffix, GitHub payload doesn't.
             const repo = await Repository.findOne({
                 where: {
                     repoUrl: {
-                        [Op.like]: `%${payload.repository.full_name}%` 
+                        [Op.like]: `%${payload.repository.full_name}%`
                     }
                 }
             });
 
             if (repo) {
                 console.log(`Received push for ${repo.name} on branch ${branchName}`);
-                
-                // Get Socket IO instance (assuming it's attached to app)
-                const io = req.app.get('io'); 
-                
+
+                // 1. Real-time updates (Existing Logic)
+                const io = req.app.get('io');
                 if (io) {
-                    // Emit event to the Project Room
                     io.to(repo.projectId).emit('repo_updated', {
                         repoId: repo.id,
                         branch: branchName,
@@ -273,6 +273,16 @@ exports.handleWebhook = async (req, res) => {
                         pusher: payload.pusher.name
                     });
                 }
+
+                // 2. NEW: Process Smart Commits 
+                // Loop through all new commits to find keywords
+                for (const commit of commits) {
+                    const user = await User.findOne({ where: { email: commit.author.email } });
+                    const userId = user ? user.id : null;
+
+                    await processCommitMessage(commit, repo.projectId, userId, io);
+                }
+
             } else {
                 console.log('Repo not found in DB for URL:', repoUrl);
             }
@@ -301,16 +311,16 @@ exports.getFileContent = async (req, res) => {
 
         const { owner, repo } = parseRepoUrl(repository.repoUrl);
         const apiUrl = `https://api.github.com/repos/${owner}/${repo}/contents/${path}?ref=${ref}`;
-        
+
         const response = await axios.get(apiUrl, getGithubHeaders());
 
         if (response.data.content) {
             const content = Buffer.from(response.data.content, 'base64').toString('utf-8');
-            res.json({ 
-                content, 
-                size: response.data.size, 
+            res.json({
+                content,
+                size: response.data.size,
                 name: response.data.name,
-                sha: response.data.sha 
+                sha: response.data.sha
             });
         } else {
             res.json({ content: "", message: "Empty file" });
@@ -357,8 +367,8 @@ exports.updateFileContent = async (req, res) => {
         res.json({ success: true, message: 'File updated successfully' });
     } catch (err) {
         console.error("GitHub Commit Error:", err.response?.data || err.message);
-        res.status(500).json({ 
-            error: err.response?.data?.message || 'Failed to commit changes' 
+        res.status(500).json({
+            error: err.response?.data?.message || 'Failed to commit changes'
         });
     }
 };
@@ -435,5 +445,191 @@ exports.deleteBranch = async (req, res) => {
     } catch (err) {
         console.error("Delete Branch Error:", err.response?.data || err.message);
         res.status(500).json({ error: 'Failed to delete branch' });
+    }
+};
+
+/**
+ * 9. GET COMMIT DETAILS (Diffs)
+ */
+exports.getCommitDetails = async (req, res) => {
+    try {
+        const { repoId, sha } = req.params;
+
+        const repository = await Repository.findByPk(repoId);
+        if (!repository) return res.status(404).json({ message: 'Repository not found' });
+
+        const { owner, repo } = parseRepoUrl(repository.repoUrl);
+
+        // GitHub API: Get a single commit
+        const apiUrl = `https://api.github.com/repos/${owner}/${repo}/commits/${sha}`;
+        const response = await axios.get(apiUrl, getGithubHeaders());
+
+        const data = response.data;
+
+        // Simplify payload for frontend
+        const commitData = {
+            sha: data.sha,
+            message: data.commit.message,
+            author: data.commit.author.name,
+            date: data.commit.author.date,
+            stats: data.stats, // { total, additions, deletions }
+            files: data.files.map(f => ({
+                filename: f.filename,
+                status: f.status, // modified, added, removed
+                additions: f.additions,
+                deletions: f.deletions,
+                patch: f.patch // This is the actual Diff text
+            }))
+        };
+
+        res.json(commitData);
+    } catch (err) {
+        console.error("Fetch Commit Error:", err.message);
+        res.status(500).json({ error: 'Failed to fetch commit details' });
+    }
+};
+
+/**
+ * 10. LIST PULL REQUESTS
+ */
+exports.getPullRequests = async (req, res) => {
+    try {
+        const { repoId } = req.params;
+        const { state = 'open' } = req.query; // 'open', 'closed', 'all'
+
+        const repository = await Repository.findByPk(repoId);
+        if (!repository) return res.status(404).json({ message: 'Repository not found' });
+
+        const { owner, repo } = parseRepoUrl(repository.repoUrl);
+        const apiUrl = `https://api.github.com/repos/${owner}/${repo}/pulls?state=${state}`;
+
+        const response = await axios.get(apiUrl, getGithubHeaders());
+
+        // Simplify payload
+        const prs = response.data.map(pr => ({
+            number: pr.number,
+            title: pr.title,
+            user: pr.user.login,
+            avatar: pr.user.avatar_url,
+            state: pr.state,
+            created_at: pr.created_at,
+            head: pr.head.ref,
+            base: pr.base.ref
+        }));
+
+        res.json(prs);
+    } catch (err) {
+        console.error("List PRs Error:", err.message);
+        res.status(500).json({ error: 'Failed to fetch pull requests' });
+    }
+};
+
+/**
+ * 11. CREATE PULL REQUEST
+ */
+exports.createPullRequest = async (req, res) => {
+    try {
+        const { repoId } = req.params;
+        const { title, body, head, base } = req.body;
+
+        const repository = await Repository.findByPk(repoId);
+        if (!repository) return res.status(404).json({ message: 'Repository not found' });
+
+        const { owner, repo } = parseRepoUrl(repository.repoUrl);
+        const apiUrl = `https://api.github.com/repos/${owner}/${repo}/pulls`;
+
+        const response = await axios.post(apiUrl, {
+            title,
+            body,
+            head,
+            base
+        }, getGithubHeaders());
+
+        await ActivityLog.create({
+            projectId: repository.projectId,
+            userId: req.user.id,
+            action: 'PR_CREATE',
+            message: `Created PR #${response.data.number}: ${title}`
+        });
+
+        res.status(201).json(response.data);
+    } catch (err) {
+        console.error("Create PR Error:", err.response?.data || err.message);
+        res.status(500).json({ error: err.response?.data?.errors?.[0]?.message || 'Failed to create PR' });
+    }
+};
+
+/**
+ * 12. GET PR DETAILS (Files & Diff)
+ */
+exports.getPullRequestDetails = async (req, res) => {
+    try {
+        const { repoId, number } = req.params;
+
+        const repository = await Repository.findByPk(repoId);
+        if (!repository) return res.status(404).json({ message: 'Repository not found' });
+
+        const { owner, repo } = parseRepoUrl(repository.repoUrl);
+
+        // 1. Get PR Info
+        const prRes = await axios.get(`https://api.github.com/repos/${owner}/${repo}/pulls/${number}`, getGithubHeaders());
+
+        // 2. Get Changed Files (Diffs)
+        const filesRes = await axios.get(`https://api.github.com/repos/${owner}/${repo}/pulls/${number}/files`, getGithubHeaders());
+
+        const prData = {
+            ...prRes.data,
+            changed_files_data: filesRes.data.map(f => ({
+                filename: f.filename,
+                status: f.status,
+                additions: f.additions,
+                deletions: f.deletions,
+                patch: f.patch
+            }))
+        };
+
+        res.json(prData);
+    } catch (err) {
+        console.error("Get PR Details Error:", err.message);
+        res.status(500).json({ error: 'Failed to fetch PR details' });
+    }
+};
+
+/**
+ * 13. MERGE PULL REQUEST
+ */
+exports.mergePullRequest = async (req, res) => {
+    try {
+        const { repoId, number } = req.params;
+        const { commit_title, merge_method = 'merge' } = req.body; // merge, squash, rebase
+
+        const repository = await Repository.findByPk(repoId);
+        if (!repository) return res.status(404).json({ message: 'Repository not found' });
+
+        const { owner, repo } = parseRepoUrl(repository.repoUrl);
+        const apiUrl = `https://api.github.com/repos/${owner}/${repo}/pulls/${number}/merge`;
+
+        await axios.put(apiUrl, {
+            commit_title,
+            merge_method
+        }, getGithubHeaders());
+
+        await ActivityLog.create({
+            projectId: repository.projectId,
+            userId: req.user.id,
+            action: 'PR_MERGE',
+            message: `Merged PR #${number}`
+        });
+
+        res.json({ success: true, message: 'Pull Request Merged Successfully' });
+    } catch (err) {
+        if (err.response && (err.response.status === 405 || err.response.status === 422)) {
+            return res.status(409).json({
+                error: 'Merge Conflict: Please resolve conflicts locally in VS Code and push again.'
+            });
+        }
+
+        console.error("Merge PR Error:", err.response?.data || err.message);
+        res.status(500).json({ error: err.response?.data?.message || 'Failed to merge PR' });
     }
 };

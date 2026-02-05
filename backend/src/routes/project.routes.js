@@ -99,5 +99,10 @@ router.get('/repos/:repoId/file', authenticate, repositoryController.getFileCont
 router.get('/repos/:repoId/commits', authenticate, repositoryController.getRepoCommits);
 router.put('/repos/:repoId/file', authenticate, repositoryController.updateFileContent); 
 router.post('/repos/:repoId/branches', authenticate, repositoryController.createBranch); 
-router.delete('/repos/:repoId/branches/:branchName', authenticate, repositoryController.deleteBranch); 
+router.delete('/repos/:repoId/branches/:branchName', authenticate, repositoryController.deleteBranch);
+router.get('/repos/:repoId/commits/:sha', authenticate, repositoryController.getCommitDetails); 
+router.get('/repos/:repoId/pulls', authenticate, repositoryController.getPullRequests);
+router.post('/repos/:repoId/pulls', authenticate, repositoryController.createPullRequest);
+router.get('/repos/:repoId/pulls/:number', authenticate, repositoryController.getPullRequestDetails);
+router.put('/repos/:repoId/pulls/:number/merge', authenticate, repositoryController.mergePullRequest);
 module.exports = router;
