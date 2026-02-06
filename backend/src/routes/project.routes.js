@@ -12,6 +12,7 @@ const activityController = require('../controllers/activity.controller');
 const attachmentController = require('../controllers/taskAttachment.controller'); 
 const repositoryController = require('../controllers/repository.controller');
 const analyticsController = require('../controllers/analytics.controller');
+const pipelineController = require('../controllers/pipeline.controller');
 
 // Import Middlewares
 const { authenticate, authorize } = require('../middlewares/auth.middleware');
@@ -105,4 +106,6 @@ router.get('/repos/:repoId/pulls', authenticate, repositoryController.getPullReq
 router.post('/repos/:repoId/pulls', authenticate, repositoryController.createPullRequest);
 router.get('/repos/:repoId/pulls/:number', authenticate, repositoryController.getPullRequestDetails);
 router.put('/repos/:repoId/pulls/:number/merge', authenticate, repositoryController.mergePullRequest);
+router.get('/:projectId/pipelines', authenticate, pipelineController.getProjectPipelines);
+router.get('/pipelines/run/:runId', authenticate, pipelineController.getPipelineRun);
 module.exports = router;

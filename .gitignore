@@ -1,0 +1,1 @@
+printf "node_modules/\n.DS_Store\n.env\ndist/\nbuild/\ncoverage/\nbackend/deployments/*\n!backend/deployments/.keep\nbackend/src/uploads/*\n!backend/src/uploads/.keep" > .gitignore

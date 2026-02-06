@@ -2,6 +2,7 @@ const { Repository, ProjectMember, ActivityLog, User } = require('../models');
 const axios = require('axios');
 const { Op } = require('sequelize');
 const { processCommitMessage } = require('../utils/commitLinker');
+const pipelineController = require('./pipeline.controller');
 
 // Helper: Get GitHub Headers
 const getGithubHeaders = () => ({
@@ -37,7 +38,7 @@ exports.getBranches = async (req, res) => {
         const branches = response.data.map(b => b.name);
         res.json(branches);
     } catch (err) {
-        // 🟢 FIX: Handle Empty Repository Case
+        // Handle Empty Repository Case
         if (err.response && err.response.status === 404 && err.response.data.message === 'This repository is empty.') {
             return res.json([]); // Return empty list instead of error
         }
@@ -65,12 +66,15 @@ exports.getRepoContents = async (req, res) => {
 
         const response = await axios.get(apiUrl, getGithubHeaders());
 
-        const sortedData = response.data.sort((a, b) => {
-            if (a.type === b.type) return a.name.localeCompare(b.name);
-            return a.type === 'dir' ? -1 : 1;
-        });
-
-        res.json(sortedData);
+        if (Array.isArray(response.data)) {
+            const sortedData = response.data.sort((a, b) => {
+                if (a.type === b.type) return a.name.localeCompare(b.name);
+                return a.type === 'dir' ? -1 : 1;
+            });
+            res.json(sortedData);
+        }else{
+            res.json([response.data]);
+        }
     } catch (err) {
         //  Handle Empty Repository Case
         if (err.response && err.response.status === 404 && err.response.data.message === 'This repository is empty.') {
@@ -281,6 +285,20 @@ exports.handleWebhook = async (req, res) => {
                     const userId = user ? user.id : null;
 
                     await processCommitMessage(commit, repo.projectId, userId, io);
+                }
+
+                // 3. NEW: Trigger CI Pipeline (Only for the latest commit of the push)
+                if (commits.length > 0) {
+                    const latestCommit = commits[commits.length - 1]; // Head commit
+
+                    // Call the trigger function
+                    pipelineController.triggerPipeline(
+                        repo.id,
+                        branchName,
+                        latestCommit.id,
+                        latestCommit.message,
+                        io
+                    );
                 }
 
             } else {

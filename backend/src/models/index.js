@@ -10,6 +10,8 @@ const Sprint = require('./sprint.model');
 const TaskComment = require('./taskComment.model');
 const TaskAttachment = require('./taskAttachment.model');
 const Repository = require('./repository.model');
+const Pipeline = require('./pipeline.model');
+const PipelineRun = require('./pipelineRun.model');
 
 // Projects & Members
 User.belongsToMany(Project, { through: ProjectMember, foreignKey: 'userId' });
@@ -68,4 +70,11 @@ TaskComment.belongsTo(User, { foreignKey: 'userId' });
 User.hasMany(TaskAttachment, { foreignKey: 'uploadedBy' });
 TaskAttachment.belongsTo(User, { foreignKey: 'uploadedBy', as: 'uploader' });
 
-module.exports = {sequelize, User, Project, ProjectMember, Task, ActivityLog, Notification, Sprint, TaskAttachment, TaskComment, Repository };
+// Pipeline Relationships
+Project.hasMany(Pipeline, { foreignKey: 'projectId', onDelete: 'CASCADE' });
+Pipeline.belongsTo(Project, { foreignKey: 'projectId' });
+
+Pipeline.hasMany(PipelineRun, { foreignKey: 'pipelineId', onDelete: 'CASCADE' });
+PipelineRun.belongsTo(Pipeline, { foreignKey: 'pipelineId' });
+
+module.exports = {sequelize, User, Project, ProjectMember, Task, ActivityLog, Notification, Sprint, TaskAttachment, TaskComment, Repository, Pipeline,PipelineRun };

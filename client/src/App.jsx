@@ -19,6 +19,7 @@ import Profile from './pages/Profile';
 import RepoExplorer from './pages/RepoExplorer';
 import Settings from './pages/Settings';
 import RepoRedirect from './pages/RepoRedirect';
+import Pipelines from './pages/Pipelines';
 
 
 // Protected Route Component
@@ -53,7 +54,8 @@ function App() {
               <Route path="/projects/:id" element={<ProjectBoard />} />
               <Route path="/projects/:id/repos" element={<RepoRedirect />} />
               <Route path="/projects/:id/repos/:repoId" element={<RepoExplorer />} />
-
+              <Route path="/projects/:id/pipelines" element={<Pipelines />} />
+              
               {/* User & Admin Pages */}
               <Route path="/notifications" element={<Notifications />} />
               <Route path="/profile" element={<Profile />} />

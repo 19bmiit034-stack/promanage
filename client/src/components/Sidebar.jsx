@@ -1,5 +1,5 @@
 import React from 'react';
-import { useNavigate, useLocation, useParams } from 'react-router-dom'; // <--- Add useParams
+import { useNavigate, useLocation } from 'react-router-dom';
 import {
   makeStyles,
   TabList,
@@ -8,10 +8,11 @@ import {
 } from '@fluentui/react-components';
 import {
   HomeRegular,
-  BoardRegular, // Use this for "Board"
+  BoardRegular,
   BranchRegular,
   SettingsRegular,
-  SignOutRegular
+  SignOutRegular,
+  RocketRegular
 } from '@fluentui/react-icons';
 import { useAuth } from '../context/AuthContext';
 
@@ -38,11 +39,6 @@ const Sidebar = () => {
   const { logout } = useAuth();
   
   // 1. Get Project ID from URL (if we are inside a project)
-  // Note: useParams works here because Sidebar is inside the Router context
-  // But strictly speaking, useParams matches the Route path. 
-  // If Sidebar is rendered in MainLayout, we need to extract logic differently or rely on path parsing.
-  // A safe way is to parse the pathname.
-  
   const pathParts = location.pathname.split('/');
   const projectIndex = pathParts.indexOf('projects');
   const projectId = projectIndex !== -1 ? pathParts[projectIndex + 1] : null;
@@ -50,10 +46,12 @@ const Sidebar = () => {
   // 2. Determine Routes dynamically
   const dashboardRoute = projectId ? `/projects/${projectId}` : '/';
   const reposRoute = projectId ? `/projects/${projectId}/repos` : '/repos';
+  const pipelinesRoute = projectId ? `/projects/${projectId}/pipelines` : null;
   
   // 3. Determine active tab value for highlighting
   const getSelectedValue = () => {
-    if (location.pathname.includes('/repos')) return '/repos'; // Matches our dynamic key below
+    if (location.pathname.includes('/repos')) return '/repos'; 
+    if (location.pathname.includes('/pipelines')) return '/pipelines';
     if (location.pathname.includes('/settings')) return '/settings';
     if (location.pathname === '/' || location.pathname.includes('/projects')) return '/';
     return location.pathname;
@@ -64,8 +62,9 @@ const Sidebar = () => {
       logout();
       navigate('/login');
     } else if (data.value === '/repos') {
-       // Navigate to the dynamic repo route
        navigate(reposRoute);
+    } else if (data.value === '/pipelines') {
+       if (pipelinesRoute) navigate(pipelinesRoute);
     } else if (data.value === '/') {
        navigate(dashboardRoute);
     } else {
@@ -87,6 +86,11 @@ const Sidebar = () => {
         </Tab>
         
         <Tab value="/repos" icon={<BranchRegular />}>Repos</Tab>
+        
+        {/* Only show Pipelines if we are inside a project context */}
+        {projectId && (
+          <Tab value="/pipelines" icon={<RocketRegular />}>Pipelines</Tab>
+        )}
         
         <Tab value="/settings" icon={<SettingsRegular />}>Settings</Tab>
       </TabList>
