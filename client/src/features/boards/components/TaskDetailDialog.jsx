@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useRef } from 'react';
-import api from '../api/axios';
+import api from '../../../api/axios';
 import { io } from 'socket.io-client'; 
 import {
   Dialog,

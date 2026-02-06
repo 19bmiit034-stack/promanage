@@ -1,1 +1,10 @@
-printf "node_modules/\n.DS_Store\n.env\ndist/\nbuild/\ncoverage/\nbackend/deployments/*\n!backend/deployments/.keep\nbackend/src/uploads/*\n!backend/src/uploads/.keep" > .gitignore
+node_modules/
+.DS_Store
+.env
+dist/
+build/
+coverage/
+backend/deployments/*
+!backend/deployments/.keep
+backend/src/uploads/*
+!backend/src/uploads/.keep

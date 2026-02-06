@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import api from '../api/axios';
+import api from '../../api/axios';
 import { io } from 'socket.io-client'; // 🟢 Import Socket
-import { useAuth } from '../context/AuthContext'; // 🟢 Import Auth
+import { useAuth } from '../../context/AuthContext'; // 🟢 Import Auth
 import {
   makeStyles,
   Card,

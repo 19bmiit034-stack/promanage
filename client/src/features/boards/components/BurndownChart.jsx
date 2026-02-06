@@ -10,7 +10,7 @@ import {
   Legend
 } from 'chart.js';
 import { Line } from 'react-chartjs-2';
-import api from '../api/axios';
+import api from '../../../api/axios';
 import { Spinner, Text, makeStyles, tokens } from '@fluentui/react-components';
 
 // Register ChartJS components

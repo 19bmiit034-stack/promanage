@@ -1,24 +1,17 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { io } from 'socket.io-client';
-import api from '../api/axios';
+import api from '../api/axios'; 
 import { 
   makeStyles, 
   Avatar, 
   Title3, 
   Text,
-  Menu,
-  MenuTrigger,
-  MenuList,
-  MenuItem,
-  MenuPopover,
   Badge,
   tokens,
   mergeClasses 
 } from '@fluentui/react-components';
 import { 
-  PersonRegular, 
-  SignOutRegular, 
   AlertRegular
 } from '@fluentui/react-icons';
 import { useAuth } from '../context/AuthContext';
@@ -69,7 +62,7 @@ const useStyles = makeStyles({
 
 const Header = () => {
   const styles = useStyles();
-  const { user, logout } = useAuth();
+  const { user } = useAuth(); // Removed 'logout' as it is no longer used here
   const navigate = useNavigate();
   const { currentThemeName } = useTheme(); 
   
@@ -99,11 +92,6 @@ const Header = () => {
 
     return () => socket.disconnect();
   }, [user]);
-
-  const handleLogout = () => {
-    logout();
-    navigate('/login');
-  };
 
   return (
     <div 
@@ -153,26 +141,12 @@ const Header = () => {
           )}
         </div>
 
-        {/* User Menu */}
-        <Menu>
-          <MenuTrigger disableButtonEnhancement>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer' }}>
-              <Text style={{ color: 'inherit', fontWeight: 600 }}>{user?.name}</Text>
-              <Avatar name={user?.name} color="colorful" />
-            </div>
-          </MenuTrigger>
+        {/* User Display (Static - No Menu) */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+            <Text style={{ color: 'inherit', fontWeight: 600 }}>{user?.name}</Text>
+            <Avatar name={user?.name} color="colorful" />
+        </div>
 
-          <MenuPopover>
-            <MenuList>
-              <MenuItem icon={<PersonRegular />} onClick={() => navigate('/profile')}>
-                My Profile
-              </MenuItem>
-              <MenuItem icon={<SignOutRegular />} onClick={handleLogout}>
-                Logout
-              </MenuItem>
-            </MenuList>
-          </MenuPopover>
-        </Menu>
       </div>
     </div>
   );

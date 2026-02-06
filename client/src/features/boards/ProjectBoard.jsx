@@ -2,13 +2,13 @@ import { io } from 'socket.io-client';
 import React, { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { DragDropContext, Droppable, Draggable } from '@hello-pangea/dnd';
-import api from '../api/axios';
-import CreateTaskDialog from '../components/CreateTaskDialog';
-import CreateSprintDialog from '../components/CreateSprintDialog';
-import TaskDetailDialog from '../components/TaskDetailDialog';
-import ProjectSettingsDialog from '../components/ProjectSettingsDialog';
-import BurndownChart from '../components/BurndownChart';
-import { useAuth } from '../context/AuthContext';
+import api from '../../api/axios';
+import CreateTaskDialog from '../boards/components/CreateTaskDialog';
+import CreateSprintDialog from '../boards/components/CreateSprintDialog';
+import TaskDetailDialog from '../boards/components/TaskDetailDialog';
+import ProjectSettingsDialog from '../boards/components/ProjectSettingsDialog';
+import BurndownChart from '../boards/components/BurndownChart';
+import { useAuth } from '../../context/AuthContext';
 
 import {
     makeStyles,

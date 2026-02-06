@@ -5,21 +5,20 @@ import { ThemeProvider } from './context/ThemeContext';
 
 // Auth Components
 import Login from './features/auth/Login';
-import Register from './pages/Register';
+import Register from './features/auth/Register';
 
 // Layouts
 import MainLayout from './layouts/MainLayout';
 
 // Pages
-import Dashboard from './pages/Dashboard';
-import ProjectBoard from './pages/ProjectBoard';
-import Notifications from './pages/Notifications';
-import AdminUsers from './pages/AdminUsers';
-import Profile from './pages/Profile';
-import RepoExplorer from './pages/RepoExplorer';
-import Settings from './pages/Settings';
-import RepoRedirect from './pages/RepoRedirect';
-import Pipelines from './pages/Pipelines';
+import Dashboard from './features/dashboard/Dashboard';
+import ProjectBoard from './features/boards/ProjectBoard';
+import Notifications from './features/notifications/Notifications';
+import AdminUsers from './features/admin/AdminUsers';
+import RepoExplorer from './features/repos/RepoExplorer';
+import Settings from './features/settings/Settings';
+import RepoRedirect from './features/repos/RepoRedirect';
+import Pipelines from './features/pipelines/Pipelines';
 
 
 // Protected Route Component
@@ -58,7 +57,6 @@ function App() {
               
               {/* User & Admin Pages */}
               <Route path="/notifications" element={<Notifications />} />
-              <Route path="/profile" element={<Profile />} />
               <Route path="/admin/users" element={<AdminUsers />} />
 
               {/* Features */}

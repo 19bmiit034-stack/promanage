@@ -1,7 +1,7 @@
 import React, { useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Spinner, Text } from '@fluentui/react-components';
-import api from '../api/axios';
+import api from '../../api/axios';
 
 const RepoRedirect = () => {
     const { id: projectId } = useParams();

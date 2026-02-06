@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import api from '../api/axios';
-import CreateProjectDialog from '../components/CreateProjectDialog'; 
+import api from '../../api/axios';
+import CreateProjectDialog from '../dashboard/components/CreateProjectDialog'; 
 import {
   makeStyles,
   Button,

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import api from '../api/axios';
+import api from '../../api/axios';
 import { 
     makeStyles, 
     Title2,
@@ -27,8 +27,8 @@ import {
     SaveRegular,
     LockClosedRegular
 } from '@fluentui/react-icons';
-import { useAuth } from '../context/AuthContext';
-import { useTheme } from '../context/ThemeContext';
+import { useAuth } from '../../context/AuthContext';
+import { useTheme } from '../../context/ThemeContext';
 
 const useStyles = makeStyles({
     container: { 
